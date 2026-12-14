@@ -74,6 +74,7 @@ dialog.confirmar .acoes { display: flex; gap: 8px; justify-content: flex-end; fl
 .assinatura { margin-top: auto; padding: 20px 16px; text-align: center; font-size: 12px; }
 .assinatura a { color: var(--muted); text-decoration: none; }
 .assinatura a:hover { text-decoration: underline; }
+.assinatura .versao { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
 
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }

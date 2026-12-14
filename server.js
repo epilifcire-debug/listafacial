@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const { Pool } = require('pg');
 
 const ROOT = __dirname;
+const VERSAO = require('./package.json').version; // aparece no rodapé das telas e no cache do service worker
 const PORT = process.env.PORT || 3000;
 // Só dois usuários, senhas nas variáveis de ambiente.
 const USUARIOS = {
@@ -141,7 +142,7 @@ async function api(req, res, url) {
 const paginaErro = (res, status) => fs.readFile(path.join(ROOT, 'erro.html'), 'utf8', (err, html) => {
   if (err) { res.writeHead(status); return res.end('Erro ' + status); }
   res.writeHead(status, { 'Content-Type': TIPOS['.html'] });
-  res.end(html.replace('__TIPO__', status));
+  res.end(html.replace('__TIPO__', status).replaceAll('__VERSAO__', VERSAO));
 });
 
 const servidor = http.createServer(async (req, res) => {
@@ -158,7 +159,14 @@ const servidor = http.createServer(async (req, res) => {
   const arq = path.join(ROOT, rota);
   fs.stat(arq, (err, st) => {
     if (err || !st.isFile()) return paginaErro(res, 404);
-    res.writeHead(200, { 'Content-Type': TIPOS[path.extname(arq)] || 'application/octet-stream', 'Content-Length': st.size });
+    const tipo = TIPOS[path.extname(arq)] || 'application/octet-stream';
+    if (arq.endsWith('.html') || rota === '/sw.js') { // páginas e service worker levam a versão do package.json
+      return fs.readFile(arq, 'utf8', (e, txt) => {
+        if (e) return paginaErro(res, 404);
+        res.writeHead(200, { 'Content-Type': tipo }); res.end(txt.replaceAll('__VERSAO__', VERSAO));
+      });
+    }
+    res.writeHead(200, { 'Content-Type': tipo, 'Content-Length': st.size });
     fs.createReadStream(arq).pipe(res);
   });
 });

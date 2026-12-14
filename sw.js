@@ -1,5 +1,5 @@
-// Mude VERSAO a cada publicação: é ela que faz aparecer o aviso "Nova versão disponível".
-const VERSAO = '1.1.0';
+// O servidor troca a marca pela "version" do package.json: subir essa versão a cada publicação faz aparecer o aviso de nova versão.
+const VERSAO = '__VERSAO__';
 const CACHE = 'presenca-' + VERSAO;
 // Só arquivos públicos. Nunca /api nem páginas que exigem login.
 const PUBLICOS = ['/erro.html', '/estilo.css', '/img/logo.png', '/img/marca.png', '/img/favicon.png'];
