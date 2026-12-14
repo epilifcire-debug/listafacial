@@ -19,8 +19,8 @@ if (!process.env.DATABASE_URL || Object.values(USUARIOS).some(u => !u.senha)) {
 const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 const TZ = "'America/Sao_Paulo'";
 
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.bin': 'application/octet-stream' };
-const PERMITIDOS = /^\/(index\.html|alunos\.html|login\.html|onda\.js|face-api\.js|model\/[\w.-]+)$/;
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
+const PERMITIDOS = /^\/(index\.html|alunos\.html|login\.html|onda\.js|manifest\.webmanifest|face-api\.js|(model|img)\/[\w.-]+)$/;
 const PAGINAS_PROTEGIDAS = ['/index.html', '/alunos.html']; // só os arquivos do app, nada de server.js/.git
 
 async function criarTabelas() {

@@ -3,6 +3,7 @@
 Lista de presença por reconhecimento facial. O reconhecimento roda no navegador; o servidor Node guarda os dados no Postgres.
 
 - **Login:** usuário e senha, com a animação de onda do Wine Barbell Club. Usuários: `ericfilipe` (admin master) e `thiagopersonal` (admin). Sessão por cookie de 30 dias; trocar a senha de alguém desloga só essa pessoa.
+- **Visual e PWA:** logo e cores da marca (azul-marinho, azul, turquesa) em `img/`; instalável como app (`manifest.webmanifest`, ícones em `img/`).
 - **Alunos:** tela com foto e nome de cada aluno, busca, renomear e excluir.
 - **Cadastro:** nome + 3 capturas do rosto.
 - **Chamada:** câmera ligada, reconhece e registra presença (1 vez por dia por aluno).
