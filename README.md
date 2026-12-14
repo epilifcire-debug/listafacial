@@ -6,14 +6,14 @@ Lista de presença por reconhecimento facial. Página web estática: tudo roda n
 - **Chamada:** câmera ligada, reconhece e registra presença (1 vez por dia por aluno).
 - **Exportação:** CSV do dia / completo, e backup JSON.
 
-## Publicar
-A câmera exige **https**. Publique a pasta em qualquer hospedagem estática (Vercel, Netlify, GitHub Pages).
+## Rodar (Node, sem dependências)
+```
+npm start
+```
+Abre em http://localhost:3000 (porta pela variável `PORT`). Health check: `/health`.
 
-## Rodar local
-```
-python3 -m http.server 8000
-```
-e abra http://localhost:8000
+## Publicar
+A câmera exige **https**. Funciona como app Node (Shard Cloud, Render, etc. — há `Dockerfile`) ou em qualquer hospedagem estática (GitHub Pages, Vercel, Netlify).
 
 ## Atenção
 - Dados ficam no navegador do aparelho (localStorage). Faça backup.
