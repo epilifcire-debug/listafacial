@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Presença Facial</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f4f5; color: #18181b; }
+  header { background: #18181b; color: #fff; padding: 12px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0 auto 0 0; }
+  main { max-width: 960px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: 1fr; }
+  @media (min-width: 800px) { main { grid-template-columns: 1.3fr 1fr; } }
+  section { background: #fff; border: 1px solid #e4e4e7; border-radius: 8px; padding: 16px; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  .cam { position: relative; background: #000; border-radius: 8px; overflow: hidden; aspect-ratio: 4/3; }
+  video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+  #flash { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px; font-size: 22px; font-weight: 700; text-align: center; color: #fff; background: #16a34a; display: none; }
+  button { font: inherit; padding: 10px 14px; border-radius: 6px; border: 1px solid #d4d4d8; background: #fff; cursor: pointer; }
+  button.primary { background: #2563eb; color: #fff; border-color: #2563eb; }
+  button.on { background: #16a34a; color: #fff; border-color: #16a34a; }
+  button:disabled { opacity: .5; cursor: default; }
+  label { display: block; font-size: 14px; margin-bottom: 4px; }
+  input[type=text], input[type=date] { font: inherit; padding: 9px; border: 1px solid #d4d4d8; border-radius: 6px; width: 100%; box-sizing: border-box; }
+  .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+  ul { list-style: none; padding: 0; margin: 0; max-height: 320px; overflow: auto; }
+  li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f4f4f5; font-size: 14px; }
+  li button { padding: 4px 8px; font-size: 12px; }
+  #status { font-size: 14px; color: #52525b; margin: 8px 0 0; min-height: 1.2em; }
+  .muted { color: #71717a; font-size: 13px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Presença Facial</h1>
+  <button id="btnChamada" disabled>Iniciar chamada</button>
+</header>
+<main>
+  <div style="display:grid;gap:16px">
+    <section>
+      <div class="cam"><video id="video" autoplay muted playsinline></video><div id="flash"></div></div>
+      <p id="status" role="status">Carregando modelos…</p>
+    </section>
+    <section>
+      <h2>Cadastrar aluno</h2>
+      <label for="nome">Nome</label>
+      <input type="text" id="nome" autocomplete="off">
+      <div class="row"><button class="primary" id="btnCadastrar" disabled>Capturar rosto e salvar</button></div>
+      <p class="muted">Olhe para a câmera. Tira 3 fotos em sequência — mexa um pouco a cabeça.</p>
+    </section>
+  </div>
+  <div style="display:grid;gap:16px;align-content:start">
+    <section>
+      <h2>Presenças em <input type="date" id="dia" style="width:auto;padding:4px"></h2>
+      <ul id="listaPresenca"></ul>
+      <p class="muted" id="totalPresenca"></p>
+      <div class="row"><button id="btnCsv">Baixar CSV do dia</button><button id="btnCsvTudo">CSV completo</button></div>
+    </section>
+    <section>
+      <h2>Alunos cadastrados (<span id="qtd">0</span>)</h2>
+      <ul id="listaAlunos"></ul>
+      <div class="row">
+        <button id="btnBackup">Exportar backup</button>
+        <label style="margin:0"><span class="sr" style="display:none">Importar</span>
+          <button type="button" onclick="document.getElementById('arqBackup').click()">Importar backup</button>
+        </label>
+        <input type="file" id="arqBackup" accept=".json" hidden>
+      </div>
+      <p class="muted">Os dados ficam só neste aparelho/navegador. Faça backup de vez em quando.</p>
+    </section>
+  </div>
+</main>
+<script src="face-api.js"></script>
+<script>
+const LIMIAR = 0.5;           // distância máxima para considerar a mesma pessoa (menor = mais rigoroso)
+const $ = id => document.getElementById(id);
+const hoje = () => new Date().toLocaleDateString('sv-SE'); // AAAA-MM-DD no fuso local
+const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
+
+let alunos = JSON.parse(localStorage.getItem('alunos') || '[]');      // [{id, nome, desc: [[128 nums]...]}]
+let presencas = JSON.parse(localStorage.getItem('presencas') || '[]'); // [{id, nome, data, hora}]
+let matcher = null, rodando = false;
+
+const salvar = () => {
+  localStorage.setItem('alunos', JSON.stringify(alunos));
+  localStorage.setItem('presencas', JSON.stringify(presencas));
+};
+const status = t => $('status').textContent = t;
+
+function montarMatcher() {
+  matcher = alunos.length ? new faceapi.FaceMatcher(
+    alunos.map(a => new faceapi.LabeledFaceDescriptors(a.id, a.desc.map(d => new Float32Array(d)))), LIMIAR) : null;
+}
+
+function render() {
+  $('qtd').textContent = alunos.length;
+  $('listaAlunos').innerHTML = '';
+  [...alunos].sort((a, b) => a.nome.localeCompare(b.nome)).forEach(a => {
+    const li = document.createElement('li');
+    li.textContent = a.nome;
+    const b = document.createElement('button');
+    b.textContent = 'Excluir';
+    b.onclick = () => { if (confirm(`Excluir ${a.nome}?`)) { alunos = alunos.filter(x => x.id !== a.id); salvar(); montarMatcher(); render(); } };
+    li.append(b); $('listaAlunos').append(li);
+  });
+  const dia = $('dia').value, doDia = presencas.filter(p => p.data === dia);
+  $('listaPresenca').innerHTML = '';
+  doDia.forEach(p => {
+    const li = document.createElement('li');
+    li.textContent = `${p.hora} — ${p.nome}`;
+    $('listaPresenca').append(li);
+  });
+  $('totalPresenca').textContent = `${doDia.length} presente(s)`;
+}
+
+function flash(txt, cor = '#16a34a') {
+  const f = $('flash'); f.textContent = txt; f.style.background = cor; f.style.display = 'block';
+  clearTimeout(flash.t); flash.t = setTimeout(() => f.style.display = 'none', 2000);
+}
+
+async function capturar() {
+  const nome = $('nome').value.trim();
+  if (!nome) { $('nome').focus(); return status('Digite o nome do aluno.'); }
+  $('btnCadastrar').disabled = true;
+  const desc = [];
+  for (let tentativas = 0; desc.length < 3 && tentativas < 15; tentativas++) {
+    status(`Capturando ${desc.length + 1}/3…`);
+    const r = await faceapi.detectSingleFace($('video'), opts).withFaceLandmarks().withFaceDescriptor();
+    if (r) desc.push(Array.from(r.descriptor));
+    await new Promise(res => setTimeout(res, 400));
+  }
+  $('btnCadastrar').disabled = false;
+  if (desc.length < 3) return status('Não achei o rosto. Chegue mais perto e com boa luz.');
+  const ja = matcher && matcher.findBestMatch(new Float32Array(desc[0]));
+  if (ja && ja.label !== 'unknown') {
+    const outro = alunos.find(a => a.id === ja.label);
+    if (!confirm(`Esse rosto parece com ${outro.nome}. Salvar mesmo assim como ${nome}?`)) return status('Cadastro cancelado.');
+  }
+  alunos.push({ id: crypto.randomUUID(), nome, desc });
+  salvar(); montarMatcher(); render();
+  $('nome').value = '';
+  status(`${nome} cadastrado.`);
+  flash(`${nome} cadastrado`, '#2563eb');
+}
+
+async function loopChamada() {
+  if (!rodando) return;
+  if (matcher) {
+    const rs = await faceapi.detectAllFaces($('video'), opts).withFaceLandmarks().withFaceDescriptors();
+    for (const r of rs) {
+      const m = matcher.findBestMatch(r.descriptor);
+      if (m.label === 'unknown') continue;
+      const a = alunos.find(x => x.id === m.label), data = hoje();
+      if (presencas.some(p => p.id === a.id && p.data === data)) { flash(`${a.nome} — já registrado`, '#52525b'); continue; }
+      presencas.push({ id: a.id, nome: a.nome, data, hora: new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) });
+      salvar(); $('dia').value = data; render();
+      flash(`✔ ${a.nome}`);
+    }
+  }
+  setTimeout(loopChamada, 600);
+}
+
+function baixar(nomeArq, conteudo, tipo) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([conteudo], { type: tipo }));
+  a.download = nomeArq; a.click(); URL.revokeObjectURL(a.href);
+}
+const csv = lista => '﻿Nome;Data;Hora\n' + lista.map(p => `"${p.nome.replace(/"/g, '""')}";${p.data};${p.hora}`).join('\n');
+
+$('btnCadastrar').onclick = capturar;
+$('nome').onkeydown = e => { if (e.key === 'Enter') capturar(); };
+$('btnChamada').onclick = () => {
+  rodando = !rodando;
+  $('btnChamada').textContent = rodando ? 'Parar chamada' : 'Iniciar chamada';
+  $('btnChamada').classList.toggle('on', rodando);
+  status(rodando ? (matcher ? 'Chamada ativa — passe na frente da câmera.' : 'Cadastre alunos primeiro.') : 'Chamada parada.');
+  loopChamada();
+};
+$('dia').onchange = render;
+$('btnCsv').onclick = () => baixar(`presenca-${$('dia').value}.csv`, csv(presencas.filter(p => p.data === $('dia').value)), 'text/csv');
+$('btnCsvTudo').onclick = () => baixar('presenca-completa.csv', csv(presencas), 'text/csv');
+$('btnBackup').onclick = () => baixar(`backup-presenca-${hoje()}.json`, JSON.stringify({ alunos, presencas }), 'application/json');
+$('arqBackup').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text());
+    if (!Array.isArray(d.alunos) || !Array.isArray(d.presencas)) throw 0;
+    if (!confirm(`Substituir os dados atuais por ${d.alunos.length} alunos e ${d.presencas.length} presenças do backup?`)) return;
+    alunos = d.alunos; presencas = d.presencas; salvar(); montarMatcher(); render(); status('Backup importado.');
+  } catch { status('Arquivo de backup inválido.'); }
+  e.target.value = '';
+};
+
+(async () => {
+  $('dia').value = hoje(); render();
+  try {
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri('model'),
+      faceapi.nets.faceLandmark68Net.loadFromUri('model'),
+      faceapi.nets.faceRecognitionNet.loadFromUri('model'),
+    ]);
+  } catch { return status('Erro ao carregar os modelos. Abra o app por um servidor (https), não direto do arquivo.'); }
+  try {
+    $('video').srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+  } catch { return status('Sem acesso à câmera. Permita a câmera no navegador (precisa de https).'); }
+  montarMatcher();
+  $('btnCadastrar').disabled = $('btnChamada').disabled = false;
+  status('Pronto. Cadastre alunos ou inicie a chamada.');
+})();
+</script>
+</body>
+</html>
