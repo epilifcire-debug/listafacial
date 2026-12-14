@@ -1,0 +1,7 @@
+DISPLAY_NAME=presenca-facial
+MEMORY=512
+VERSION=26.12.1
+LANGUAGE=node
+CUSTOM_COMMAND=PORT=80 node server.js
+SUBDOMAIN=presenca-facial
+APPID=f04e743a-fd18-4916-ad9d-dafc081b5288
