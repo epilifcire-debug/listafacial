@@ -2,6 +2,8 @@
 
 Lista de presença por reconhecimento facial. O reconhecimento roda no navegador; o servidor Node guarda os dados no Postgres.
 
+- **Login:** tela de senha (`APP_SENHA`); sessão por cookie de 30 dias. Trocar a senha desloga todos.
+- **Alunos:** tela com foto e nome de cada aluno, busca, renomear e excluir.
 - **Cadastro:** nome + 3 capturas do rosto.
 - **Chamada:** câmera ligada, reconhece e registra presença (1 vez por dia por aluno).
 - **Exportação:** CSV do dia / completo.
@@ -9,7 +11,7 @@ Lista de presença por reconhecimento facial. O reconhecimento roda no navegador
 
 ## Variáveis de ambiente
 - `DATABASE_URL`: conexão do Postgres.
-- `APP_SENHA`: senha pedida pela página para acessar os dados.
+- `APP_SENHA`: senha da tela de login.
 - `PORT`: porta (padrão 3000).
 
 ## Rodar

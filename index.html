@@ -8,6 +8,7 @@
   body { font-family: system-ui, sans-serif; margin: 0; background: #f4f4f5; color: #18181b; }
   header { background: #18181b; color: #fff; padding: 12px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
   header h1 { font-size: 18px; margin: 0 auto 0 0; }
+  header .nav { color: #fff; background: none; border: 1px solid #52525b; border-radius: 6px; padding: 10px 14px; font: inherit; text-decoration: none; cursor: pointer; }
   main { max-width: 960px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: 1fr; }
   @media (min-width: 800px) { main { grid-template-columns: 1.3fr 1fr; } }
   section { background: #fff; border: 1px solid #e4e4e7; border-radius: 8px; padding: 16px; }
@@ -33,6 +34,8 @@
 <header>
   <h1>Presença Facial</h1>
   <button id="btnChamada" disabled>Iniciar chamada</button>
+  <a href="/alunos.html" class="nav">Alunos</a>
+  <button id="btnSair" class="nav">Sair</button>
 </header>
 <main>
   <div style="display:grid;gap:16px">
@@ -56,13 +59,11 @@
       <div class="row"><button id="btnCsv">Baixar CSV do dia</button><button id="btnCsvTudo">CSV completo</button></div>
     </section>
     <section>
-      <h2>Alunos cadastrados (<span id="qtd">0</span>)</h2>
-      <ul id="listaAlunos"></ul>
-      <p class="muted">Dados salvos no servidor: funciona em qualquer aparelho com a senha.</p>
+      <h2>Alunos cadastrados: <span id="qtd">0</span></h2>
+      <a href="/alunos.html">Ver alunos com foto</a>
     </section>
   </div>
 </main>
-<dialog id="dlgFoto"><p id="fotoNome"></p><img id="fotoImg" alt="" width="240"><form method="dialog"><button>Fechar</button></form></dialog>
 <script src="face-api.js"></script>
 <script>
 const LIMIAR = 0.5;           // distância máxima para considerar a mesma pessoa (menor = mais rigoroso)
@@ -78,13 +79,8 @@ let matcher = null, rodando = false;
 const status = t => $('status').textContent = t;
 
 async function api(caminho, opcoes = {}) {
-  const r = await fetch('/api/' + caminho, { ...opcoes, headers: { 'Content-Type': 'application/json', 'x-senha': localStorage.getItem('senha') || '' } });
-  if (r.status === 401) {
-    const s = prompt('Senha de acesso:');
-    if (s === null) throw new Error('Sem senha');
-    localStorage.setItem('senha', s);
-    return api(caminho, opcoes);
-  }
+  const r = await fetch('/api/' + caminho, { ...opcoes, headers: { 'Content-Type': 'application/json' } });
+  if (r.status === 401) { location.replace('/login.html'); throw new Error('Faça login'); }
   const d = await r.json();
   if (!r.ok) throw new Error(d.erro || 'Erro no servidor');
   return d;
@@ -103,21 +99,6 @@ async function carregarPresencas() {
 
 function render() {
   $('qtd').textContent = alunos.length;
-  $('listaAlunos').innerHTML = '';
-  alunos.forEach(a => {
-    const li = document.createElement('li');
-    const nome = document.createElement('span'); nome.textContent = a.nome;
-    const ver = document.createElement('button'); ver.textContent = 'Foto';
-    ver.onclick = async () => { $('fotoNome').textContent = a.nome; $('fotoImg').src = (await api('alunos/' + a.id)).foto; $('dlgFoto').showModal(); };
-    const del = document.createElement('button'); del.textContent = 'Excluir';
-    del.onclick = async () => {
-      if (!confirm(`Excluir ${a.nome}? As presenças dele também serão apagadas.`)) return;
-      try { await api('alunos/' + a.id, { method: 'DELETE' }); alunos = alunos.filter(x => x.id !== a.id); montarMatcher(); await carregarPresencas(); }
-      catch (e) { status(e.message); }
-    };
-    const bts = document.createElement('span'); bts.style.display = 'flex'; bts.style.gap = '4px'; bts.append(ver, del);
-    li.append(nome, bts); $('listaAlunos').append(li);
-  });
   $('listaPresenca').innerHTML = '';
   presencasDia.forEach(p => {
     const li = document.createElement('li');
@@ -197,6 +178,7 @@ function baixar(nomeArq, conteudo, tipo) {
 const csv = lista => '\ufeffNome;Data;Hora\n' + lista.map(p => `"${p.nome.replace(/"/g, '""')}";${p.data};${p.hora}`).join('\n');
 
 $('btnCadastrar').onclick = capturar;
+$('btnSair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); location.replace('/login.html'); };
 $('nome').onkeydown = e => { if (e.key === 'Enter') capturar(); };
 $('btnChamada').onclick = () => {
   rodando = !rodando;

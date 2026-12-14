@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alunos — Presença Facial</title>
+<style>
+  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f4f5; color: #18181b; }
+  header { background: #18181b; color: #fff; padding: 12px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0 auto 0 0; }
+  header a, header button { color: #fff; background: none; border: 1px solid #52525b; border-radius: 6px; padding: 8px 12px; font: inherit; text-decoration: none; cursor: pointer; }
+  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .topo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .topo h2 { font-size: 16px; margin: 0 auto 0 0; }
+  input[type=search] { font: inherit; padding: 9px; border: 1px solid #d4d4d8; border-radius: 6px; width: min(280px, 100%); box-sizing: border-box; }
+  .grade { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+  .card { background: #fff; border: 1px solid #e4e4e7; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
+  .card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: #e4e4e7; display: block; transform: scaleX(-1); }
+  .card .nome { padding: 8px 10px 4px; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
+  .card .acoes { display: flex; gap: 6px; padding: 6px 10px 10px; margin-top: auto; }
+  .card button { flex: 1; font: inherit; font-size: 13px; padding: 6px; border-radius: 6px; border: 1px solid #d4d4d8; background: #fff; cursor: pointer; }
+  .card button.perigo { color: #dc2626; }
+  button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+  .vazio { text-align: center; padding: 48px 16px; color: #52525b; }
+  .vazio a { color: #2563eb; }
+  #status { font-size: 14px; color: #52525b; min-height: 1.2em; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Presença Facial</h1>
+  <a href="/">Chamada</a>
+  <button id="sair">Sair</button>
+</header>
+<main>
+  <div class="topo">
+    <h2>Alunos cadastrados (<span id="qtd">…</span>)</h2>
+    <label for="busca" style="position:absolute;left:-9999px">Buscar aluno</label>
+    <input type="search" id="busca" placeholder="Buscar por nome">
+  </div>
+  <p id="status" role="status"></p>
+  <div class="grade" id="grade"></div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+let alunos = [];
+
+async function api(caminho, opcoes = {}) {
+  const r = await fetch('/api/' + caminho, { ...opcoes, headers: { 'Content-Type': 'application/json' } });
+  if (r.status === 401) { location.replace('/login.html'); throw new Error('Faça login'); }
+  const d = await r.json();
+  if (!r.ok) throw new Error(d.erro || 'Erro no servidor');
+  return d;
+}
+
+function render() {
+  const termo = $('busca').value.trim().toLowerCase();
+  const lista = alunos.filter(a => a.nome.toLowerCase().includes(termo));
+  $('qtd').textContent = alunos.length;
+  $('grade').innerHTML = '';
+  if (!alunos.length) {
+    $('grade').innerHTML = '<div class="vazio" style="grid-column:1/-1">Nenhum aluno cadastrado ainda. <a href="/">Cadastre o primeiro na tela de chamada</a>.</div>';
+    return;
+  }
+  if (!lista.length) {
+    $('grade').innerHTML = '<div class="vazio" style="grid-column:1/-1">Nenhum aluno com esse nome.</div>';
+    return;
+  }
+  lista.forEach(a => {
+    const card = document.createElement('div'); card.className = 'card';
+    const img = document.createElement('img');
+    img.src = `/api/alunos/${a.id}/foto`; img.alt = `Foto de ${a.nome}`; img.loading = 'lazy';
+    const nome = document.createElement('div'); nome.className = 'nome'; nome.textContent = a.nome;
+    const acoes = document.createElement('div'); acoes.className = 'acoes';
+    const ren = document.createElement('button'); ren.textContent = 'Renomear';
+    ren.onclick = async () => {
+      const novo = prompt('Novo nome:', a.nome);
+      if (!novo || !novo.trim() || novo.trim() === a.nome) return;
+      try { await api('alunos/' + a.id, { method: 'PATCH', body: JSON.stringify({ nome: novo }) }); a.nome = novo.trim(); render(); $('status').textContent = 'Nome alterado.'; }
+      catch (e) { $('status').textContent = 'Não alterou: ' + e.message; }
+    };
+    const del = document.createElement('button'); del.textContent = 'Excluir'; del.className = 'perigo';
+    del.onclick = async () => {
+      if (!confirm(`Excluir ${a.nome}? A foto e as presenças dele serão apagadas.`)) return;
+      try { await api('alunos/' + a.id, { method: 'DELETE' }); alunos = alunos.filter(x => x.id !== a.id); render(); $('status').textContent = `${a.nome} excluído.`; }
+      catch (e) { $('status').textContent = 'Não excluiu: ' + e.message; }
+    };
+    acoes.append(ren, del); card.append(img, nome, acoes); $('grade').append(card);
+  });
+}
+
+$('busca').oninput = render;
+$('sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); location.replace('/login.html'); };
+api('alunos').then(d => { alunos = d; render(); }).catch(e => $('status').textContent = 'Não consegui carregar: ' + e.message);
+</script>
+</body>
+</html>

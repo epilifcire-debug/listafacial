@@ -14,7 +14,8 @@ const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 const TZ = "'America/Sao_Paulo'";
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.bin': 'application/octet-stream' };
-const PERMITIDOS = /^\/(index\.html|face-api\.js|model\/[\w.-]+)$/; // só os arquivos do app, nada de server.js/.git
+const PERMITIDOS = /^\/(index\.html|alunos\.html|login\.html|face-api\.js|model\/[\w.-]+)$/;
+const PAGINAS_PROTEGIDAS = ['/index.html', '/alunos.html']; // só os arquivos do app, nada de server.js/.git
 
 async function criarTabelas() {
   await db.query(`
@@ -46,27 +47,45 @@ function lerCorpo(req) {
   });
 }
 
-const senhaOk = req => {
-  const a = Buffer.from(String(req.headers['x-senha'] || '')), b = Buffer.from(SENHA);
-  return a.length === b.length && crypto.timingSafeEqual(a, b);
-};
+const iguais = (x, y) => { const a = Buffer.from(String(x)), b = Buffer.from(String(y)); return a.length === b.length && crypto.timingSafeEqual(a, b); };
+// sessão = HMAC da senha: trocar APP_SENHA desloga todo mundo
+const TOKEN = crypto.createHmac('sha256', SENHA).update('sessao-lista-facial').digest('hex');
+const logado = req => { const m = (req.headers.cookie || '').match(/(?:^|;\s*)sessao=([0-9a-f]+)/); return !!m && iguais(m[1], TOKEN); };
+const COOKIE = 'HttpOnly; Secure; SameSite=Strict; Path=/';
 
 const descritoresValidos = d => Array.isArray(d) && d.length >= 1 && d.length <= 10 &&
   d.every(v => Array.isArray(v) && v.length === 128 && v.every(Number.isFinite));
 
 async function api(req, res, url) {
-  if (!senhaOk(req)) return json(res, 401, { erro: 'Senha incorreta' });
-  const [, , recurso, id] = url.split('/'); // /api/<recurso>/<id>
+  const [, , recurso, id, sub] = url.split('/'); // /api/<recurso>/<id>/<sub>
   const m = req.method;
+  if (recurso === 'login' && m === 'POST') {
+    const { senha } = await lerCorpo(req);
+    if (!iguais(senha || '', SENHA)) { await new Promise(r => setTimeout(r, 1000)); return json(res, 401, { erro: 'Senha incorreta' }); }
+    res.setHeader('Set-Cookie', `sessao=${TOKEN}; Max-Age=2592000; ${COOKIE}`);
+    return json(res, 200, { ok: true });
+  }
+  if (recurso === 'logout') { res.setHeader('Set-Cookie', `sessao=; Max-Age=0; ${COOKIE}`); return json(res, 200, { ok: true }); }
+  if (!logado(req)) return json(res, 401, { erro: 'Faça login' });
   if (id && !/^[0-9a-f-]{36}$/.test(id)) return json(res, 404, { erro: 'Não encontrado' });
 
   if (recurso === 'alunos' && m === 'GET' && !id) {
     const r = await db.query('SELECT id, nome, descritores FROM presenca.alunos ORDER BY nome');
     return json(res, 200, r.rows);
   }
-  if (recurso === 'alunos' && m === 'GET' && id) {
+  if (recurso === 'alunos' && m === 'GET' && sub === 'foto') {
     const r = await db.query('SELECT foto FROM presenca.alunos WHERE id = $1', [id]);
-    return r.rows[0] ? json(res, 200, r.rows[0]) : json(res, 404, { erro: 'Não encontrado' });
+    if (!r.rows[0]) return json(res, 404, { erro: 'Não encontrado' });
+    const img = Buffer.from(r.rows[0].foto.split(',')[1], 'base64');
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': img.length, 'Cache-Control': 'private, max-age=86400' });
+    return res.end(img);
+  }
+  if (recurso === 'alunos' && m === 'PATCH' && id) {
+    const { nome } = await lerCorpo(req);
+    if (typeof nome !== 'string' || !nome.trim() || nome.length > 100) return json(res, 400, { erro: 'Nome inválido' });
+    await db.query('UPDATE presenca.alunos SET nome = $2 WHERE id = $1', [id, nome.trim()]);
+    await db.query('UPDATE presenca.presencas SET nome = $2 WHERE aluno_id = $1', [id, nome.trim()]);
+    return json(res, 200, { ok: true });
   }
   if (recurso === 'alunos' && m === 'POST') {
     const { nome, foto, descritores } = await lerCorpo(req);
@@ -113,6 +132,7 @@ const servidor = http.createServer(async (req, res) => {
   }
   const rota = url === '/' ? '/index.html' : url;
   if (!PERMITIDOS.test(rota) || rota.includes('..')) { res.writeHead(404); return res.end('Não encontrado'); }
+  if (PAGINAS_PROTEGIDAS.includes(rota) && !logado(req)) { res.writeHead(302, { Location: '/login.html' }); return res.end(); }
   const arq = path.join(ROOT, rota);
   fs.stat(arq, (err, st) => {
     if (err || !st.isFile()) { res.writeHead(404); return res.end('Não encontrado'); }
