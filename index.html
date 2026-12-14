@@ -246,6 +246,8 @@ $('btnCsvTudo').onclick = async () => baixar('presenca-completa.csv', csv(await 
   } catch { return status('Erro ao carregar os modelos de reconhecimento.'); }
   try {
     $('video').srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+    // ler o vídeo antes do primeiro quadro trava o reconhecimento: espera a imagem chegar
+    if ($('video').readyState < 2) await new Promise(ok => $('video').addEventListener('loadeddata', ok, { once: true }));
   } catch { return status('Sem acesso à câmera. Permita a câmera no navegador (precisa de https).'); }
   montarMatcher();
   $('btnCadastrar').disabled = $('btnChamada').disabled = false;
