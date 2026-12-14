@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Presença Facial</title>
+<meta name="theme-color" content="#0e2142">
+<link rel="icon" href="/img/favicon.png" type="image/png">
+<link rel="stylesheet" href="/estilo.css">
+<style>
+  main { flex: 1; display: grid; place-items: center; padding: 32px 16px; text-align: center; }
+  .caixa { max-width: 420px; }
+  .codigo { width: 200px; height: 130px; margin: 0 auto 24px; display: grid; place-items: center; font-family: var(--titulo); font-weight: 600; font-size: 48px; color: var(--texto); }
+  .codigo .canto { width: 28px; height: 28px; }
+  .caixa img { width: 120px; height: auto; margin-bottom: 16px; }
+  h1 { font-size: 24px; margin-bottom: 8px; }
+  p { color: var(--muted); margin: 0 0 24px; }
+  .acoes { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+  .acoes a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--borda); background: var(--superficie); text-decoration: none; color: var(--texto); font-weight: 500; }
+</style>
+</head>
+<body>
+<main>
+  <div class="caixa">
+    <img src="/img/logo.png" alt="Presença Facial" width="640" height="486">
+    <div class="codigo moldura" aria-hidden="true">
+      <span class="canto ce"></span><span class="canto cd"></span><span class="canto be"></span><span class="canto bd"></span>
+      <span id="codigo"></span>
+    </div>
+    <h1 id="titulo"></h1>
+    <p id="texto"></p>
+    <div class="acoes"><button class="primario" id="acao" type="button"></button><a href="/">Ir para a chamada</a></div>
+  </div>
+</main>
+<footer class="assinatura"><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a></footer>
+<script>
+// O servidor troca a marca abaixo por 404 ou 500. A cópia guardada pelo service worker chega sem troca: é a página offline.
+const tipo = '__TIPO__';
+const T = {
+  404: ['404', 'Página não encontrada', 'O endereço não existe ou foi digitado errado.', 'Voltar', () => history.length > 1 ? history.back() : location.assign('/')],
+  500: ['500', 'Algo deu errado no servidor', 'Não foi culpa sua. Espere um pouco e tente de novo.', 'Tentar novamente', () => location.reload()],
+  off: ['Offline', 'Sem conexão com o servidor', 'Verifique a internet do aparelho e tente de novo.', 'Tentar novamente', () => location.reload()],
+};
+const [cod, tit, txt, btn, fn] = T[tipo] || T.off;
+document.getElementById('codigo').textContent = cod;
+document.getElementById('titulo').textContent = document.title = tit;
+document.getElementById('texto').textContent = txt;
+const b = document.getElementById('acao'); b.textContent = btn; b.onclick = fn;
+if (cod === 'Offline') document.querySelector('.codigo').style.fontSize = '28px';
+</script>
+</body>
+</html>

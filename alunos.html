@@ -8,50 +8,58 @@
 <meta name="theme-color" content="#0e2142">
 <link rel="icon" href="/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/estilo.css">
 <script src="onda.js"></script>
+<script src="pwa.js" defer></script>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f4f5; color: #18181b; }
-  header { background: #fff; color: #0e2142; padding: 10px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-bottom: 3px solid; border-image: linear-gradient(90deg, #0e2142, #1576ad, #0bacfd, #22d3e0) 1; }
-  header h1 { font-size: 18px; margin: 0 auto 0 0; display: flex; align-items: center; gap: 10px; font-weight: 800; }
-  header h1 img { width: 40px; height: 40px; }
-  header a, header button { color: #0e2142; background: #fff; border: 1px solid #c9d5e2; border-radius: 6px; padding: 8px 12px; font: inherit; text-decoration: none; cursor: pointer; }
-  main { max-width: 1100px; margin: 0 auto; padding: 16px; }
-  .topo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
-  .topo h2 { font-size: 16px; margin: 0 auto 0 0; }
-  input[type=search] { font: inherit; padding: 9px; border: 1px solid #d4d4d8; border-radius: 6px; width: min(280px, 100%); box-sizing: border-box; }
-  .grade { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
-  .card { background: #fff; border: 1px solid #e4e4e7; border-radius: 8px; overflow: hidden; display: flex; flex-direction: column; }
-  .card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: #e4e4e7; display: block; transform: scaleX(-1); }
-  .card .nome { padding: 8px 10px 4px; font-weight: 600; font-size: 15px; overflow-wrap: anywhere; }
-  .card .acoes { display: flex; gap: 6px; padding: 6px 10px 10px; margin-top: auto; }
-  .card button { flex: 1; font: inherit; font-size: 13px; padding: 6px; border-radius: 6px; border: 1px solid #d4d4d8; background: #fff; cursor: pointer; }
-  .card button.perigo { color: #dc2626; }
-  button:focus-visible, a:focus-visible, input:focus-visible { outline: 2px solid #0bacfd; outline-offset: 2px; }
-  .vazio { text-align: center; padding: 48px 16px; color: #52525b; }
-  .vazio a { color: #1576ad; }
-  #status { font-size: 14px; color: #52525b; min-height: 1.2em; }
+  main { width: 100%; max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .cabeca { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .cabeca h1 { font-size: 20px; margin-right: auto; }
+  .cabeca input[type=search] { width: min(300px, 100%); }
+  #status { font-size: 14px; color: var(--muted); min-height: 1.5em; margin: 0 0 8px; }
+  .grade { display: grid; gap: 12px; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); }
+  .card { background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .card img { width: 100%; aspect-ratio: 4/3; object-fit: cover; background: var(--fundo); display: block; transform: scaleX(-1); }
+  .card .nome { padding: 10px 12px 4px; font-weight: 600; overflow-wrap: anywhere; }
+  .card form { padding: 8px 12px 0; }
+  .card .acoes { display: flex; gap: 6px; padding: 8px 12px 12px; margin-top: auto; }
+  .card .acoes button { flex: 1; padding: 0 8px; font-size: 14px; }
+  .card.sk { height: 240px; border: 0; }
+  .grade .vazio { grid-column: 1 / -1; }
 </style>
 </head>
 <body>
 <script>ondaRevelar()</script>
-<header>
-  <h1><img src="/img/marca.png" alt="" width="40" height="40">Presença Facial</h1>
-  <span id="quem" style="font-size:13px;color:#5b6b80"></span>
-  <a href="/">Chamada</a>
+<header class="topo">
+  <a href="/" class="marca"><img src="/img/marca.png" alt="" width="36" height="36"><span>Presença Facial</span></a>
+  <span id="quem"></span>
+  <nav aria-label="Principal"><a href="/">Chamada</a><a href="/alunos.html" aria-current="page">Alunos</a></nav>
   <button id="sair">Sair</button>
 </header>
 <main>
-  <div class="topo">
-    <h2>Alunos cadastrados (<span id="qtd">…</span>)</h2>
-    <label for="busca" style="position:absolute;left:-9999px">Buscar aluno</label>
+  <div class="cabeca">
+    <h1>Alunos cadastrados (<span id="qtd">…</span>)</h1>
+    <label for="busca" class="sr">Buscar aluno</label>
     <input type="search" id="busca" placeholder="Buscar por nome">
   </div>
   <p id="status" role="status"></p>
-  <div class="grade" id="grade"></div>
+  <div class="grade" id="grade" aria-busy="true"></div>
 </main>
+<dialog class="confirmar" id="dlgExcluir" aria-labelledby="dlgTitulo">
+  <h2 id="dlgTitulo"></h2>
+  <p>A foto e todas as presenças deste aluno serão apagadas. Não dá para desfazer.</p>
+  <form method="dialog" class="acoes">
+    <button value="nao" autofocus>Cancelar</button>
+    <button value="sim" class="perigo-cheio">Excluir aluno</button>
+  </form>
+</dialog>
+<footer class="assinatura"><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a></footer>
 <script>
 const $ = id => document.getElementById(id);
-let alunos = [];
+let alunos = [], editando = null;
 
 async function api(caminho, opcoes = {}) {
   const r = await fetch('/api/' + caminho, { ...opcoes, headers: { 'Content-Type': 'application/json' } });
@@ -61,47 +69,85 @@ async function api(caminho, opcoes = {}) {
   return d;
 }
 
+function confirmarExclusao(nome) {
+  const d = $('dlgExcluir');
+  $('dlgTitulo').textContent = `Excluir ${nome}?`;
+  d.returnValue = ''; d.showModal(); // Esc fecha como Cancelar
+  return new Promise(ok => d.addEventListener('close', () => ok(d.returnValue === 'sim'), { once: true }));
+}
+
+function botao(txt, fn, cls = '') { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.className = cls; b.onclick = fn; return b; }
+
 function render() {
   const termo = $('busca').value.trim().toLowerCase();
   const lista = alunos.filter(a => a.nome.toLowerCase().includes(termo));
   $('qtd').textContent = alunos.length;
   $('grade').innerHTML = '';
   if (!alunos.length) {
-    $('grade').innerHTML = '<div class="vazio" style="grid-column:1/-1">Nenhum aluno cadastrado ainda. <a href="/">Cadastre o primeiro na tela de chamada</a>.</div>';
+    $('grade').innerHTML = '<div class="vazio"><h3>Nenhum aluno cadastrado</h3><p>Cadastre o primeiro aluno pela câmera na tela de chamada.</p><a href="/">Ir para a chamada</a></div>';
     return;
   }
   if (!lista.length) {
-    $('grade').innerHTML = '<div class="vazio" style="grid-column:1/-1">Nenhum aluno com esse nome.</div>';
+    $('grade').innerHTML = '<div class="vazio"><h3>Nenhum aluno com esse nome</h3><p>Confira a grafia ou limpe a busca.</p><button type="button" id="limpar">Limpar busca</button></div>';
+    $('limpar').onclick = () => { $('busca').value = ''; render(); $('busca').focus(); };
     return;
   }
   lista.forEach(a => {
     const card = document.createElement('div'); card.className = 'card';
     const img = document.createElement('img');
     img.src = `/api/alunos/${a.id}/foto`; img.alt = `Foto de ${a.nome}`; img.loading = 'lazy';
-    const nome = document.createElement('div'); nome.className = 'nome'; nome.textContent = a.nome;
     const acoes = document.createElement('div'); acoes.className = 'acoes';
-    const ren = document.createElement('button'); ren.textContent = 'Renomear';
-    ren.onclick = async () => {
-      const novo = prompt('Novo nome:', a.nome);
-      if (!novo || !novo.trim() || novo.trim() === a.nome) return;
-      try { await api('alunos/' + a.id, { method: 'PATCH', body: JSON.stringify({ nome: novo }) }); a.nome = novo.trim(); render(); $('status').textContent = 'Nome alterado.'; }
-      catch (e) { $('status').textContent = 'Não alterou: ' + e.message; }
-    };
-    const del = document.createElement('button'); del.textContent = 'Excluir'; del.className = 'perigo';
-    del.onclick = async () => {
-      if (!confirm(`Excluir ${a.nome}? A foto e as presenças dele serão apagadas.`)) return;
-      try { await api('alunos/' + a.id, { method: 'DELETE' }); alunos = alunos.filter(x => x.id !== a.id); render(); $('status').textContent = `${a.nome} excluído.`; }
-      catch (e) { $('status').textContent = 'Não excluiu: ' + e.message; }
-    };
-    acoes.append(ren, del); card.append(img, nome, acoes); $('grade').append(card);
+    if (editando === a.id) {
+      // renomear direto no cartão
+      const form = document.createElement('form'); form.noValidate = true;
+      form.innerHTML = '<label class="sr">Novo nome</label><input type="text" autocomplete="off"><p class="erro-campo"></p>';
+      const inp = form.querySelector('input'), err = form.querySelector('p');
+      inp.id = 'novo-' + a.id; form.querySelector('label').htmlFor = inp.id; inp.value = a.nome;
+      const salvar = async () => {
+        const novo = inp.value.trim();
+        if (!novo) { err.textContent = 'Digite o nome.'; inp.setAttribute('aria-invalid', 'true'); return inp.focus(); }
+        if (novo === a.nome) { editando = null; return render(); }
+        try { await api('alunos/' + a.id, { method: 'PATCH', body: JSON.stringify({ nome: novo }) }); a.nome = novo; editando = null; render(); $('status').textContent = 'Nome alterado.'; }
+        catch (e) { err.textContent = 'Não alterou: ' + e.message; }
+      };
+      form.onsubmit = e => { e.preventDefault(); salvar(); };
+      inp.oninput = () => { err.textContent = ''; inp.removeAttribute('aria-invalid'); };
+      inp.onkeydown = e => { if (e.key === 'Escape') { editando = null; render(); } };
+      acoes.append(botao('Cancelar', () => { editando = null; render(); }), botao('Salvar', salvar, 'primario'));
+      card.append(img, form, acoes); $('grade').append(card);
+      inp.focus(); inp.select();
+      return;
+    }
+    const nome = document.createElement('div'); nome.className = 'nome'; nome.textContent = a.nome;
+    acoes.append(
+      botao('Renomear', () => { editando = a.id; render(); }),
+      botao('Excluir', async () => {
+        if (!await confirmarExclusao(a.nome)) return;
+        try { await api('alunos/' + a.id, { method: 'DELETE' }); alunos = alunos.filter(x => x.id !== a.id); render(); $('status').textContent = `${a.nome} excluído.`; }
+        catch (e) { $('status').textContent = 'Não excluiu: ' + e.message; }
+      }, 'perigo'));
+    card.append(img, nome, acoes); $('grade').append(card);
   });
+}
+
+function carregar() {
+  const grade = $('grade');
+  grade.setAttribute('aria-busy', 'true');
+  const sk = setTimeout(() => { grade.innerHTML = '<div class="card sk"></div>'.repeat(6); }, 150); // só mostra se demorar
+  api('alunos')
+    .then(d => { alunos = d; render(); })
+    .catch(e => {
+      grade.innerHTML = '<div class="vazio"><h3>Não foi possível carregar os alunos</h3><p></p><button type="button" id="tentar">Tentar novamente</button></div>';
+      grade.querySelector('p').textContent = e.message;
+      $('tentar').onclick = carregar;
+    })
+    .finally(() => { clearTimeout(sk); grade.removeAttribute('aria-busy'); });
 }
 
 $('busca').oninput = render;
 $('sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); ondaIr('/login.html'); };
 api('eu').then(u => { $('quem').textContent = `${u.usuario} · ${u.papel}`; }).catch(() => {});
-
-api('alunos').then(d => { alunos = d; render(); }).catch(e => $('status').textContent = 'Não consegui carregar: ' + e.message);
+carregar();
 </script>
 </body>
 </html>

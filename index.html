@@ -8,71 +8,80 @@
 <meta name="theme-color" content="#0e2142">
 <link rel="icon" href="/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/estilo.css">
 <script src="onda.js"></script>
+<script src="pwa.js" defer></script>
 <style>
-  body { font-family: system-ui, sans-serif; margin: 0; background: #f4f4f5; color: #18181b; }
-  header { background: #fff; color: #0e2142; padding: 10px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; border-bottom: 3px solid; border-image: linear-gradient(90deg, #0e2142, #1576ad, #0bacfd, #22d3e0) 1; }
-  header h1 { font-size: 18px; margin: 0 auto 0 0; display: flex; align-items: center; gap: 10px; font-weight: 800; }
-  header h1 img { width: 40px; height: 40px; }
-  header .nav { color: #0e2142; background: #fff; border: 1px solid #c9d5e2; border-radius: 6px; padding: 10px 14px; font: inherit; text-decoration: none; cursor: pointer; }
-  main { max-width: 960px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: 1fr; }
-  @media (min-width: 800px) { main { grid-template-columns: 1.3fr 1fr; } }
-  section { background: #fff; border: 1px solid #e4e4e7; border-radius: 8px; padding: 16px; }
-  h2 { font-size: 16px; margin: 0 0 12px; }
-  .cam { position: relative; background: #000; border-radius: 8px; overflow: hidden; aspect-ratio: 4/3; }
-  video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
-  #flash { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px; font-size: 22px; font-weight: 700; text-align: center; color: #fff; background: #16a34a; display: none; }
-  button { font: inherit; padding: 10px 14px; border-radius: 6px; border: 1px solid #d4d4d8; background: #fff; cursor: pointer; }
-  main a { color: #1576ad; font-weight: 600; }
-  button.primary { background: linear-gradient(90deg, #0e2142, #1576ad); color: #fff; border-color: #0e2142; }
-  button.on { background: #16a34a; color: #fff; border-color: #16a34a; }
-  button:disabled { opacity: .5; cursor: default; }
-  label { display: block; font-size: 14px; margin-bottom: 4px; }
-  input[type=text], input[type=date] { font: inherit; padding: 9px; border: 1px solid #d4d4d8; border-radius: 6px; width: 100%; box-sizing: border-box; }
-  .row { display: flex; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
-  ul { list-style: none; padding: 0; margin: 0; max-height: 320px; overflow: auto; }
-  li { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-bottom: 1px solid #f4f4f5; font-size: 14px; }
-  li button { padding: 4px 8px; font-size: 12px; }
-  #status { font-size: 14px; color: #52525b; margin: 8px 0 0; min-height: 1.2em; }
-  .muted { color: #71717a; font-size: 13px; }
+  main { width: 100%; max-width: 1040px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
+  @media (min-width: 840px) { main { grid-template-columns: 1.3fr 1fr; } }
+  .coluna { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  .painel h2 { font-size: 16px; margin-bottom: 12px; }
+  .cam { background: var(--texto); border-radius: 12px; overflow: hidden; aspect-ratio: 4/3; }
+  video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+  #flash { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px; font-family: var(--titulo); font-size: 20px; font-weight: 600; text-align: center; color: #fff; background: var(--ok); display: none; z-index: 3; }
+  .linha { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
+  #status { font-size: 14px; color: var(--muted); margin: 0; min-height: 1.5em; flex: 1 1 200px; }
+  .cabeca { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+  .cabeca h2 { margin: 0; }
+  .cabeca input[type=date] { width: auto; }
+  #listaPresenca { list-style: none; padding: 0; margin: 0; max-height: 360px; overflow: auto; }
+  #listaPresenca li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--borda); }
+  #listaPresenca li time { color: var(--muted); font-variant-numeric: tabular-nums; }
+  #listaPresenca .sk { height: 20px; margin: 12px 0; border: 0; }
+  .numero { font-family: var(--titulo); font-weight: 600; font-size: 32px; line-height: 1; }
 </style>
 </head>
 <body>
 <script>ondaRevelar()</script>
-<header>
-  <h1><img src="/img/marca.png" alt="" width="40" height="40">Presença Facial</h1>
-  <button id="btnChamada" disabled>Iniciar chamada</button>
-  <span id="quem" style="font-size:13px;color:#5b6b80"></span>
-  <a href="/alunos.html" class="nav">Alunos</a>
-  <button id="btnSair" class="nav">Sair</button>
+<header class="topo">
+  <a href="/" class="marca"><img src="/img/marca.png" alt="" width="36" height="36"><span>Presença Facial</span></a>
+  <span id="quem"></span>
+  <nav aria-label="Principal"><a href="/" aria-current="page">Chamada</a><a href="/alunos.html">Alunos</a></nav>
+  <button id="btnSair">Sair</button>
 </header>
 <main>
-  <div style="display:grid;gap:16px">
-    <section>
-      <div class="cam"><video id="video" autoplay muted playsinline></video><div id="flash"></div></div>
-      <p id="status" role="status">Carregando modelos…</p>
+  <div class="coluna">
+    <section class="painel" aria-label="Câmera">
+      <div class="cam moldura" id="moldura">
+        <span class="canto ce"></span><span class="canto cd"></span><span class="canto be"></span><span class="canto bd"></span>
+        <video id="video" autoplay muted playsinline></video><div id="flash" aria-live="polite"></div>
+      </div>
+      <div class="linha">
+        <button class="primario" id="btnChamada" disabled>Iniciar chamada</button>
+        <p id="status" role="status">Carregando modelos…</p>
+      </div>
     </section>
-    <section>
+    <section class="painel">
       <h2>Cadastrar aluno</h2>
-      <label for="nome">Nome</label>
-      <input type="text" id="nome" autocomplete="off">
-      <div class="row"><button class="primary" id="btnCadastrar" disabled>Capturar rosto e salvar</button></div>
-      <p class="muted">Olhe para a câmera. Tira 3 fotos em sequência — mexa um pouco a cabeça.</p>
+      <label for="nome">Nome do aluno</label>
+      <input type="text" id="nome" autocomplete="off" aria-describedby="erroNome">
+      <p class="erro-campo" id="erroNome"></p>
+      <div class="linha"><button class="primario" id="btnCadastrar" disabled>Capturar rosto e salvar</button></div>
+      <p class="muted">Olhe para a câmera. São 3 fotos em sequência; mexa um pouco a cabeça.</p>
     </section>
   </div>
-  <div style="display:grid;gap:16px;align-content:start">
-    <section>
-      <h2>Presenças em <input type="date" id="dia" style="width:auto;padding:4px"></h2>
-      <ul id="listaPresenca"></ul>
+  <div class="coluna">
+    <section class="painel">
+      <div class="cabeca">
+        <h2>Presenças</h2>
+        <label for="dia" class="sr">Dia</label>
+        <input type="date" id="dia">
+      </div>
+      <ul id="listaPresenca" aria-live="polite"></ul>
       <p class="muted" id="totalPresenca"></p>
-      <div class="row"><button id="btnCsv">Baixar CSV do dia</button><button id="btnCsvTudo">CSV completo</button></div>
+      <div class="linha"><button id="btnCsv">Baixar CSV do dia</button><button id="btnCsvTudo">Baixar CSV completo</button></div>
     </section>
-    <section>
-      <h2>Alunos cadastrados: <span id="qtd">0</span></h2>
-      <a href="/alunos.html">Ver alunos com foto</a>
+    <section class="painel">
+      <h2>Alunos cadastrados</h2>
+      <p class="numero" id="qtd">0</p>
+      <p><a href="/alunos.html">Ver alunos com foto</a></p>
     </section>
   </div>
 </main>
+<footer class="assinatura"><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a></footer>
 <script src="face-api.js"></script>
 <script>
 const LIMIAR = 0.5;           // distância máxima para considerar a mesma pessoa (menor = mais rigoroso)
@@ -82,7 +91,7 @@ const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshol
 
 let alunos = [];            // [{id, nome, descritores: [[128 números]...]}]
 let presencasDia = [];      // presenças do dia mostrado
-const marcadosHoje = new Set(); // evita mandar a mesma presença várias vezes
+const marcados = new Set(); // "AAAA-MM-DD:id": evita mandar a mesma presença várias vezes no dia
 let matcher = null, rodando = false;
 
 const status = t => $('status').textContent = t;
@@ -101,25 +110,41 @@ function montarMatcher() {
 }
 
 async function carregarPresencas() {
-  presencasDia = await api('presencas?data=' + $('dia').value);
-  if ($('dia').value === hoje()) presencasDia.forEach(p => marcadosHoje.add(p.aluno_id));
-  render();
+  const lista = $('listaPresenca');
+  lista.setAttribute('aria-busy', 'true');
+  const sk = setTimeout(() => { lista.innerHTML = '<li class="sk"></li>'.repeat(4); }, 150); // só mostra se demorar
+  try {
+    presencasDia = await api('presencas?data=' + $('dia').value);
+    if ($('dia').value === hoje()) presencasDia.forEach(p => marcados.add(`${hoje()}:${p.aluno_id}`));
+    render();
+  } catch (e) {
+    lista.innerHTML = '<li class="vazio" style="display:block"><h3>Não foi possível carregar as presenças</h3><p></p><button id="btnTentar">Tentar novamente</button></li>';
+    lista.querySelector('p').textContent = e.message;
+    $('btnTentar').onclick = () => carregarPresencas();
+    throw e;
+  } finally { clearTimeout(sk); lista.removeAttribute('aria-busy'); }
 }
 
 function render() {
   $('qtd').textContent = alunos.length;
   $('listaPresenca').innerHTML = '';
+  if (!presencasDia.length) {
+    const hojeSim = $('dia').value === hoje();
+    $('listaPresenca').innerHTML = `<li class="vazio" style="display:block"><h3>Nenhuma presença neste dia</h3><p>${hojeSim ? 'Inicie a chamada e peça para os alunos olharem para a câmera.' : 'Escolha outro dia para ver as presenças.'}</p>${hojeSim && !rodando ? '<button class="primario" id="btnVazio">Iniciar chamada</button>' : ''}</li>`;
+    if ($('btnVazio')) $('btnVazio').onclick = () => $('btnChamada').click();
+  }
   presencasDia.forEach(p => {
-    const li = document.createElement('li');
-    li.textContent = `${p.hora} — ${p.nome}`;
-    $('listaPresenca').append(li);
+    const li = document.createElement('li'), t = document.createElement('time'), n = document.createElement('span');
+    t.textContent = p.hora; n.textContent = p.nome;
+    li.append(t, n); $('listaPresenca').append(li);
   });
   $('totalPresenca').textContent = `${presencasDia.length} presente(s)`;
 }
 
-function flash(txt, cor = '#16a34a') {
+function flash(txt, cor = 'var(--ok)') {
   const f = $('flash'); f.textContent = txt; f.style.background = cor; f.style.display = 'block';
-  clearTimeout(flash.t); flash.t = setTimeout(() => f.style.display = 'none', 2000);
+  $('moldura').classList.toggle('lido', cor === 'var(--ok)'); // cantoneiras ficam verdes ao reconhecer
+  clearTimeout(flash.t); flash.t = setTimeout(() => { f.style.display = 'none'; $('moldura').classList.remove('lido'); }, 2000);
 }
 
 function fotoDoVideo() {
@@ -131,7 +156,7 @@ function fotoDoVideo() {
 
 async function capturar() {
   const nome = $('nome').value.trim();
-  if (!nome) { $('nome').focus(); return status('Digite o nome do aluno.'); }
+  if (!nome) { erroNome('Digite o nome do aluno para cadastrar.'); return $('nome').focus(); }
   $('btnCadastrar').disabled = true;
   const descritores = []; let foto = null;
   for (let tentativas = 0; descritores.length < 3 && tentativas < 15; tentativas++) {
@@ -153,7 +178,7 @@ async function capturar() {
     montarMatcher(); render();
     $('nome').value = '';
     status(`${nome} cadastrado.`);
-    flash(`${nome} cadastrado`, '#1576ad');
+    flash(`${nome} cadastrado`, 'var(--destaque)');
   } catch (e) { status('Não salvou: ' + e.message); }
 }
 
@@ -166,13 +191,14 @@ async function loopChamada() {
         const m = matcher.findBestMatch(r.descriptor);
         if (m.label === 'unknown') continue;
         const a = alunos.find(x => x.id === m.label);
-        if (marcadosHoje.has(a.id)) { flash(`${a.nome} — já registrado`, '#52525b'); continue; }
-        marcadosHoje.add(a.id);
+        const chave = `${hoje()}:${a.id}`;
+        if (marcados.has(chave)) { flash(`${a.nome}: já registrado`, 'var(--info)'); continue; }
+        marcados.add(chave);
         try {
           await api('presencas', { method: 'POST', body: JSON.stringify({ aluno_id: a.id }) });
           flash(`✔ ${a.nome}`);
           $('dia').value = hoje(); await carregarPresencas();
-        } catch (e) { marcadosHoje.delete(a.id); status('Presença não salva: ' + e.message); }
+        } catch (e) { marcados.delete(chave); status('Presença não salva: ' + e.message); }
       }
     } catch (e) { status(e.message); }
   }
@@ -190,15 +216,18 @@ $('btnCadastrar').onclick = capturar;
 $('btnSair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); ondaIr('/login.html'); };
 api('eu').then(u => { $('quem').textContent = `${u.usuario} · ${u.papel}`; }).catch(() => {});
 
+function erroNome(msg) { $('erroNome').textContent = msg; $('nome').setAttribute('aria-invalid', msg ? 'true' : 'false'); }
+$('nome').oninput = () => erroNome('');
 $('nome').onkeydown = e => { if (e.key === 'Enter') capturar(); };
 $('btnChamada').onclick = () => {
   rodando = !rodando;
   $('btnChamada').textContent = rodando ? 'Parar chamada' : 'Iniciar chamada';
-  $('btnChamada').classList.toggle('on', rodando);
+  $('btnChamada').classList.toggle('ativo', rodando);
+  if ($('btnVazio')) $('btnVazio').hidden = rodando;
   status(rodando ? (matcher ? 'Chamada ativa — passe na frente da câmera.' : 'Cadastre alunos primeiro.') : 'Chamada parada.');
   loopChamada();
 };
-$('dia').onchange = () => carregarPresencas().catch(e => status(e.message));
+$('dia').onchange = () => carregarPresencas().catch(() => {});
 $('btnCsv').onclick = () => baixar(`presenca-${$('dia').value}.csv`, csv(presencasDia), 'text/csv');
 $('btnCsvTudo').onclick = async () => baixar('presenca-completa.csv', csv(await api('presencas')), 'text/csv');
 

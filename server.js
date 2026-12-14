@@ -19,8 +19,8 @@ if (!process.env.DATABASE_URL || Object.values(USUARIOS).some(u => !u.senha)) {
 const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 const TZ = "'America/Sao_Paulo'";
 
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png', '.webmanifest': 'application/manifest+json' };
-const PERMITIDOS = /^\/(index\.html|alunos\.html|login\.html|onda\.js|manifest\.webmanifest|face-api\.js|(model|img)\/[\w.-]+)$/;
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.css': 'text/css; charset=utf-8' };
+const PERMITIDOS = /^\/(index\.html|alunos\.html|login\.html|erro\.html|estilo\.css|onda\.js|pwa\.js|sw\.js|manifest\.webmanifest|face-api\.js|(model|img)\/[\w.-]+)$/;
 const PAGINAS_PROTEGIDAS = ['/index.html', '/alunos.html']; // só os arquivos do app, nada de server.js/.git
 
 async function criarTabelas() {
@@ -58,7 +58,7 @@ const iguais = (x, y) => { const a = Buffer.from(String(x)), b = Buffer.from(Str
 const token = u => u + '.' + crypto.createHmac('sha256', USUARIOS[u].senha).update('sessao-lista-facial:' + u).digest('hex');
 const logado = req => {
   const m = (req.headers.cookie || '').match(/(?:^|;\s*)sessao=([a-z]+)\.([0-9a-f]+)/);
-  return m && USUARIOS[m[1]] && iguais(m[1] + '.' + m[2], token(m[1])) ? m[1] : null;
+  return m && Object.hasOwn(USUARIOS, m[1]) && iguais(m[1] + '.' + m[2], token(m[1])) ? m[1] : null;
 };
 const COOKIE = 'HttpOnly; Secure; SameSite=Strict; Path=/';
 
@@ -71,7 +71,7 @@ async function api(req, res, url) {
   if (recurso === 'login' && m === 'POST') {
     const { usuario, senha } = await lerCorpo(req);
     const u = String(usuario || '').trim().toLowerCase();
-    if (!USUARIOS[u] || !iguais(senha || '', USUARIOS[u].senha)) {
+    if (!Object.hasOwn(USUARIOS, u) || !iguais(senha || '', USUARIOS[u].senha)) {
       await new Promise(r => setTimeout(r, 1000)); // freia tentativas de adivinhar
       return json(res, 401, { erro: 'Usuário ou senha incorretos' });
     }
@@ -92,7 +92,7 @@ async function api(req, res, url) {
     const r = await db.query('SELECT foto FROM presenca.alunos WHERE id = $1', [id]);
     if (!r.rows[0]) return json(res, 404, { erro: 'Não encontrado' });
     const img = Buffer.from(r.rows[0].foto.split(',')[1], 'base64');
-    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': img.length, 'Cache-Control': 'private, max-age=86400' });
+    res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': img.length, 'Cache-Control': 'private, no-store' });
     return res.end(img);
   }
   if (recurso === 'alunos' && m === 'PATCH' && id) {
@@ -137,6 +137,13 @@ async function api(req, res, url) {
   json(res, 404, { erro: 'Não encontrado' });
 }
 
+// Página de erro do app (erro.html) com o tipo já preenchido.
+const paginaErro = (res, status) => fs.readFile(path.join(ROOT, 'erro.html'), 'utf8', (err, html) => {
+  if (err) { res.writeHead(status); return res.end('Erro ' + status); }
+  res.writeHead(status, { 'Content-Type': TIPOS['.html'] });
+  res.end(html.replace('__TIPO__', status));
+});
+
 const servidor = http.createServer(async (req, res) => {
   let url;
   try { url = decodeURIComponent(req.url.split('?')[0]); } catch { res.writeHead(400); return res.end(); }
@@ -146,11 +153,11 @@ const servidor = http.createServer(async (req, res) => {
     catch (e) { console.error(e); return json(res, 500, { erro: 'Erro no servidor' }); }
   }
   const rota = url === '/' ? '/index.html' : url;
-  if (!PERMITIDOS.test(rota) || rota.includes('..')) { res.writeHead(404); return res.end('Não encontrado'); }
+  if (!PERMITIDOS.test(rota) || rota.includes('..')) return paginaErro(res, 404);
   if (PAGINAS_PROTEGIDAS.includes(rota) && !logado(req)) { res.writeHead(302, { Location: '/login.html' }); return res.end(); }
   const arq = path.join(ROOT, rota);
   fs.stat(arq, (err, st) => {
-    if (err || !st.isFile()) { res.writeHead(404); return res.end('Não encontrado'); }
+    if (err || !st.isFile()) return paginaErro(res, 404);
     res.writeHead(200, { 'Content-Type': TIPOS[path.extname(arq)] || 'application/octet-stream', 'Content-Length': st.size });
     fs.createReadStream(arq).pipe(res);
   });
