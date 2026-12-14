@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alunos — Presença Facial</title>
+<script src="onda.js"></script>
 <style>
   body { font-family: system-ui, sans-serif; margin: 0; background: #f4f4f5; color: #18181b; }
   header { background: #18181b; color: #fff; padding: 12px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -27,8 +28,10 @@
 </style>
 </head>
 <body>
+<script>ondaRevelar()</script>
 <header>
   <h1>Presença Facial</h1>
+  <span id="quem" style="font-size:13px;color:#a1a1aa"></span>
   <a href="/">Chamada</a>
   <button id="sair">Sair</button>
 </header>
@@ -90,7 +93,9 @@ function render() {
 }
 
 $('busca').oninput = render;
-$('sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); location.replace('/login.html'); };
+$('sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); ondaIr('/login.html'); };
+api('eu').then(u => { $('quem').textContent = `${u.usuario} · ${u.papel}`; }).catch(() => {});
+
 api('alunos').then(d => { alunos = d; render(); }).catch(e => $('status').textContent = 'Não consegui carregar: ' + e.message);
 </script>
 </body>

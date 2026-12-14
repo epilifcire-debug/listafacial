@@ -7,14 +7,20 @@ const { Pool } = require('pg');
 
 const ROOT = __dirname;
 const PORT = process.env.PORT || 3000;
-const SENHA = process.env.APP_SENHA;
-if (!process.env.DATABASE_URL || !SENHA) { console.error('Defina DATABASE_URL e APP_SENHA'); process.exit(1); }
+// Só dois usuários, senhas nas variáveis de ambiente.
+const USUARIOS = {
+  ericfilipe: { senha: process.env.SENHA_ERICFILIPE, papel: 'Admin master' },
+  thiagopersonal: { senha: process.env.SENHA_THIAGOPERSONAL, papel: 'Admin' },
+};
+if (!process.env.DATABASE_URL || Object.values(USUARIOS).some(u => !u.senha)) {
+  console.error('Defina DATABASE_URL, SENHA_ERICFILIPE e SENHA_THIAGOPERSONAL'); process.exit(1);
+}
 
 const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 const TZ = "'America/Sao_Paulo'";
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.bin': 'application/octet-stream' };
-const PERMITIDOS = /^\/(index\.html|alunos\.html|login\.html|face-api\.js|model\/[\w.-]+)$/;
+const PERMITIDOS = /^\/(index\.html|alunos\.html|login\.html|onda\.js|face-api\.js|model\/[\w.-]+)$/;
 const PAGINAS_PROTEGIDAS = ['/index.html', '/alunos.html']; // só os arquivos do app, nada de server.js/.git
 
 async function criarTabelas() {
@@ -48,9 +54,12 @@ function lerCorpo(req) {
 }
 
 const iguais = (x, y) => { const a = Buffer.from(String(x)), b = Buffer.from(String(y)); return a.length === b.length && crypto.timingSafeEqual(a, b); };
-// sessão = HMAC da senha: trocar APP_SENHA desloga todo mundo
-const TOKEN = crypto.createHmac('sha256', SENHA).update('sessao-lista-facial').digest('hex');
-const logado = req => { const m = (req.headers.cookie || '').match(/(?:^|;\s*)sessao=([0-9a-f]+)/); return !!m && iguais(m[1], TOKEN); };
+// sessão = usuario.HMAC(senha do usuário): trocar a senha de alguém desloga só essa pessoa
+const token = u => u + '.' + crypto.createHmac('sha256', USUARIOS[u].senha).update('sessao-lista-facial:' + u).digest('hex');
+const logado = req => {
+  const m = (req.headers.cookie || '').match(/(?:^|;\s*)sessao=([a-z]+)\.([0-9a-f]+)/);
+  return m && USUARIOS[m[1]] && iguais(m[1] + '.' + m[2], token(m[1])) ? m[1] : null;
+};
 const COOKIE = 'HttpOnly; Secure; SameSite=Strict; Path=/';
 
 const descritoresValidos = d => Array.isArray(d) && d.length >= 1 && d.length <= 10 &&
@@ -60,13 +69,19 @@ async function api(req, res, url) {
   const [, , recurso, id, sub] = url.split('/'); // /api/<recurso>/<id>/<sub>
   const m = req.method;
   if (recurso === 'login' && m === 'POST') {
-    const { senha } = await lerCorpo(req);
-    if (!iguais(senha || '', SENHA)) { await new Promise(r => setTimeout(r, 1000)); return json(res, 401, { erro: 'Senha incorreta' }); }
-    res.setHeader('Set-Cookie', `sessao=${TOKEN}; Max-Age=2592000; ${COOKIE}`);
+    const { usuario, senha } = await lerCorpo(req);
+    const u = String(usuario || '').trim().toLowerCase();
+    if (!USUARIOS[u] || !iguais(senha || '', USUARIOS[u].senha)) {
+      await new Promise(r => setTimeout(r, 1000)); // freia tentativas de adivinhar
+      return json(res, 401, { erro: 'Usuário ou senha incorretos' });
+    }
+    res.setHeader('Set-Cookie', `sessao=${token(u)}; Max-Age=2592000; ${COOKIE}`);
     return json(res, 200, { ok: true });
   }
   if (recurso === 'logout') { res.setHeader('Set-Cookie', `sessao=; Max-Age=0; ${COOKIE}`); return json(res, 200, { ok: true }); }
-  if (!logado(req)) return json(res, 401, { erro: 'Faça login' });
+  const quem = logado(req);
+  if (!quem) return json(res, 401, { erro: 'Faça login' });
+  if (recurso === 'eu') return json(res, 200, { usuario: quem, papel: USUARIOS[quem].papel });
   if (id && !/^[0-9a-f-]{36}$/.test(id)) return json(res, 404, { erro: 'Não encontrado' });
 
   if (recurso === 'alunos' && m === 'GET' && !id) {

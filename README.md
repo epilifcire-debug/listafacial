@@ -2,7 +2,7 @@
 
 Lista de presença por reconhecimento facial. O reconhecimento roda no navegador; o servidor Node guarda os dados no Postgres.
 
-- **Login:** tela de senha (`APP_SENHA`); sessão por cookie de 30 dias. Trocar a senha desloga todos.
+- **Login:** usuário e senha, com a animação de onda do Wine Barbell Club. Usuários: `ericfilipe` (admin master) e `thiagopersonal` (admin). Sessão por cookie de 30 dias; trocar a senha de alguém desloga só essa pessoa.
 - **Alunos:** tela com foto e nome de cada aluno, busca, renomear e excluir.
 - **Cadastro:** nome + 3 capturas do rosto.
 - **Chamada:** câmera ligada, reconhece e registra presença (1 vez por dia por aluno).
@@ -11,13 +11,14 @@ Lista de presença por reconhecimento facial. O reconhecimento roda no navegador
 
 ## Variáveis de ambiente
 - `DATABASE_URL`: conexão do Postgres.
-- `APP_SENHA`: senha da tela de login.
+- `SENHA_ERICFILIPE`: senha do usuário ericfilipe.
+- `SENHA_THIAGOPERSONAL`: senha do usuário thiagopersonal.
 - `PORT`: porta (padrão 3000).
 
 ## Rodar
 ```
 npm install
-DATABASE_URL=postgres://... APP_SENHA=... npm start
+DATABASE_URL=postgres://... SENHA_ERICFILIPE=... SENHA_THIAGOPERSONAL=... npm start
 ```
 Abre em http://localhost:3000 (porta pela variável `PORT`). Health check: `/health`.
 

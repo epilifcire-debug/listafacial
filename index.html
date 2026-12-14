@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Presença Facial</title>
+<script src="onda.js"></script>
 <style>
   body { font-family: system-ui, sans-serif; margin: 0; background: #f4f4f5; color: #18181b; }
   header { background: #18181b; color: #fff; padding: 12px 16px; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -31,9 +32,11 @@
 </style>
 </head>
 <body>
+<script>ondaRevelar()</script>
 <header>
   <h1>Presença Facial</h1>
   <button id="btnChamada" disabled>Iniciar chamada</button>
+  <span id="quem" style="font-size:13px;color:#a1a1aa"></span>
   <a href="/alunos.html" class="nav">Alunos</a>
   <button id="btnSair" class="nav">Sair</button>
 </header>
@@ -178,7 +181,9 @@ function baixar(nomeArq, conteudo, tipo) {
 const csv = lista => '\ufeffNome;Data;Hora\n' + lista.map(p => `"${p.nome.replace(/"/g, '""')}";${p.data};${p.hora}`).join('\n');
 
 $('btnCadastrar').onclick = capturar;
-$('btnSair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); location.replace('/login.html'); };
+$('btnSair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); ondaIr('/login.html'); };
+api('eu').then(u => { $('quem').textContent = `${u.usuario} · ${u.papel}`; }).catch(() => {});
+
 $('nome').onkeydown = e => { if (e.key === 'Enter') capturar(); };
 $('btnChamada').onclick = () => {
   rodando = !rodando;
