@@ -55,12 +55,12 @@
       </div>
     </section>
     <section class="painel">
-      <h2>Cadastrar aluno</h2>
-      <label for="nome">Nome do aluno</label>
-      <input type="text" id="nome" autocomplete="off" aria-describedby="erroNome">
-      <p class="erro-campo" id="erroNome"></p>
+      <h2>Cadastrar rosto</h2>
+      <label for="aluno">Aluno</label>
+      <select id="aluno" aria-describedby="erroAluno"></select>
+      <p class="erro-campo" id="erroAluno"></p>
       <div class="linha"><button class="primario" id="btnCadastrar" disabled>Capturar rosto e salvar</button></div>
-      <p class="muted">Olhe para a câmera. São 3 fotos em sequência; mexa um pouco a cabeça.</p>
+      <p class="muted">O aluno precisa estar cadastrado antes (nome, CPF e celular) na <a href="/alunos.html">tela de alunos</a>. Peça para ele olhar para a câmera: são 3 fotos em sequência, mexendo um pouco a cabeça.</p>
     </section>
   </div>
   <div class="coluna">
@@ -77,7 +77,8 @@
     <section class="painel">
       <h2>Alunos cadastrados</h2>
       <p class="numero" id="qtd">0</p>
-      <p><a href="/alunos.html">Ver alunos com foto</a></p>
+      <p class="muted" id="semRosto"></p>
+      <p><a href="/alunos.html">Ver e cadastrar alunos</a></p>
     </section>
   </div>
 </main>
@@ -89,7 +90,7 @@ const $ = id => document.getElementById(id);
 const hoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD
 const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
 
-let alunos = [];            // [{id, nome, descritores: [[128 números]...]}]
+let alunos = [];            // [{id, nome, cpf, celular, descritores: [[128 números]...] ou null}]
 let presencasDia = [];      // presenças do dia mostrado
 const marcados = new Set(); // "AAAA-MM-DD:id": evita mandar a mesma presença várias vezes no dia
 let matcher = null, rodando = false;
@@ -105,8 +106,9 @@ async function api(caminho, opcoes = {}) {
 }
 
 function montarMatcher() {
-  matcher = alunos.length ? new faceapi.FaceMatcher(
-    alunos.map(a => new faceapi.LabeledFaceDescriptors(a.id, a.descritores.map(d => new Float32Array(d)))), LIMIAR) : null;
+  const comRosto = alunos.filter(a => a.descritores);
+  matcher = comRosto.length ? new faceapi.FaceMatcher(
+    comRosto.map(a => new faceapi.LabeledFaceDescriptors(a.id, a.descritores.map(d => new Float32Array(d)))), LIMIAR) : null;
 }
 
 async function carregarPresencas() {
@@ -127,6 +129,9 @@ async function carregarPresencas() {
 
 function render() {
   $('qtd').textContent = alunos.length;
+  const sem = alunos.filter(a => !a.descritores).length;
+  $('semRosto').textContent = sem ? `${sem} sem rosto cadastrado` : '';
+  montarSelect();
   $('listaPresenca').innerHTML = '';
   if (!presencasDia.length) {
     const hojeSim = $('dia').value === hoje();
@@ -154,9 +159,23 @@ function fotoDoVideo() {
   return c.toDataURL('image/jpeg', 0.8);
 }
 
+// lista do cadastro de rosto: primeiro quem ainda não tem rosto, depois quem tem (para trocar)
+function montarSelect() {
+  const sel = $('aluno'), atual = sel.value || new URLSearchParams(location.search).get('aluno') || '';
+  sel.innerHTML = '<option value="">Escolha o aluno</option>';
+  for (const [rotulo, lista] of [['Sem rosto', alunos.filter(a => !a.descritores)], ['Com rosto (trocar)', alunos.filter(a => a.descritores)]]) {
+    if (!lista.length) continue;
+    const g = document.createElement('optgroup'); g.label = rotulo;
+    lista.forEach(a => g.append(new Option(a.nome, a.id)));
+    sel.append(g);
+  }
+  if (alunos.some(a => a.id === atual)) sel.value = atual;
+}
+
 async function capturar() {
-  const nome = $('nome').value.trim();
-  if (!nome) { erroNome('Digite o nome do aluno para cadastrar.'); return $('nome').focus(); }
+  const aluno = alunos.find(a => a.id === $('aluno').value);
+  if (!aluno) { erroAluno('Escolha o aluno antes de capturar o rosto.'); return $('aluno').focus(); }
+  const nome = aluno.nome;
   $('btnCadastrar').disabled = true;
   const descritores = []; let foto = null;
   for (let tentativas = 0; descritores.length < 3 && tentativas < 15; tentativas++) {
@@ -168,17 +187,17 @@ async function capturar() {
   $('btnCadastrar').disabled = false;
   if (descritores.length < 3) return status('Não achei o rosto. Chegue mais perto e com boa luz.');
   const ja = matcher && matcher.findBestMatch(new Float32Array(descritores[0]));
-  if (ja && ja.label !== 'unknown') {
+  if (ja && ja.label !== 'unknown' && ja.label !== aluno.id) {
     const outro = alunos.find(a => a.id === ja.label);
     if (!confirm(`Esse rosto parece com ${outro.nome}. Salvar mesmo assim como ${nome}?`)) return status('Cadastro cancelado.');
   }
   try {
-    const novo = await api('alunos', { method: 'POST', body: JSON.stringify({ nome, foto, descritores }) });
-    alunos.push(novo); alunos.sort((a, b) => a.nome.localeCompare(b.nome));
+    await api(`alunos/${aluno.id}/rosto`, { method: 'PUT', body: JSON.stringify({ foto, descritores }) });
+    aluno.descritores = descritores;
+    $('aluno').value = ''; history.replaceState(null, '', '/'); // não volta a escolher o mesmo aluno
     montarMatcher(); render();
-    $('nome').value = '';
-    status(`${nome} cadastrado.`);
-    flash(`${nome} cadastrado`, 'var(--destaque)');
+    status(`Rosto de ${nome} cadastrado.`);
+    flash(`Rosto de ${nome} cadastrado`, 'var(--destaque)');
   } catch (e) { status('Não salvou: ' + e.message); }
 }
 
@@ -216,15 +235,14 @@ $('btnCadastrar').onclick = capturar;
 $('btnSair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); ondaIr('/login.html'); };
 api('eu').then(u => { $('quem').textContent = `${u.usuario} · ${u.papel}`; }).catch(() => {});
 
-function erroNome(msg) { $('erroNome').textContent = msg; $('nome').setAttribute('aria-invalid', msg ? 'true' : 'false'); }
-$('nome').oninput = () => erroNome('');
-$('nome').onkeydown = e => { if (e.key === 'Enter') capturar(); };
+function erroAluno(msg) { $('erroAluno').textContent = msg; $('aluno').setAttribute('aria-invalid', msg ? 'true' : 'false'); }
+$('aluno').onchange = () => erroAluno('');
 $('btnChamada').onclick = () => {
   rodando = !rodando;
   $('btnChamada').textContent = rodando ? 'Parar chamada' : 'Iniciar chamada';
   $('btnChamada').classList.toggle('ativo', rodando);
   if ($('btnVazio')) $('btnVazio').hidden = rodando;
-  status(rodando ? (matcher ? 'Chamada ativa — passe na frente da câmera.' : 'Cadastre alunos primeiro.') : 'Chamada parada.');
+  status(rodando ? (matcher ? 'Chamada ativa — passe na frente da câmera.' : 'Cadastre o rosto de algum aluno primeiro.') : 'Chamada parada.');
   loopChamada();
 };
 $('dia').onchange = () => carregarPresencas().catch(() => {});

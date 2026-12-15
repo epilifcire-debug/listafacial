@@ -6,11 +6,11 @@ Lista de presença por reconhecimento facial. O reconhecimento roda no navegador
 - **Administrador Master inicial:** `ericfilipe`, com a senha da variável `SENHA_ERICFILIPE`. Não há tela de cadastro de usuários: os dois usuários ficam em `server.js`.
 - **Visual e PWA:** padrão EFCsys com logo e cores da marca (plano visual em `ux-profile.md`, estilo em `estilo.css`); instalável como app (`manifest.webmanifest`, ícones em `img/`). Telas de erro 404/500/offline em `erro.html`.
 - **Atualização:** a cada publicação, suba a `version` do `package.json` (correção → último número, função nova → do meio, mudança grande → primeiro). Ela aparece abaixo do "by: efcsys" em todas as telas e troca o cache do app; quem estiver com o app aberto vê "Nova versão disponível" e escolhe quando atualizar.
-- **Alunos:** tela com foto e nome de cada aluno, busca, renomear e excluir.
-- **Cadastro:** nome + 3 capturas do rosto.
+- **Alunos:** o admin cadastra cada aluno com nome completo, CPF (validado, sem repetir) e celular. O aluno não tem conta nem acesso ao app. Tela com foto, dados, busca por nome ou CPF, editar e excluir.
+- **Rosto:** cadastrado depois, pela câmera na tela de chamada (escolhe o aluno + 3 capturas). Aluno sem rosto não é reconhecido na chamada.
 - **Chamada:** câmera ligada, reconhece e registra presença (1 vez por dia por aluno).
 - **Exportação:** CSV do dia / completo.
-- **Dados:** alunos (nome, foto pequena, dados do rosto) e presenças ficam no Postgres, schema `presenca` (tabelas criadas sozinhas ao iniciar).
+- **Dados:** alunos (nome, CPF, celular, foto pequena, dados do rosto) e presenças ficam no Postgres, schema `presenca` (tabelas criadas sozinhas ao iniciar).
 
 ## Variáveis de ambiente
 - `DATABASE_URL`: conexão do Postgres.
@@ -21,6 +21,7 @@ Lista de presença por reconhecimento facial. O reconhecimento roda no navegador
 ## Rodar
 ```
 npm install
+npm test   # testes da validação de CPF e celular
 DATABASE_URL=postgres://... SENHA_ERICFILIPE=... SENHA_THIAGOPERSONAL=... npm start
 ```
 Abre em http://localhost:3000 (porta pela variável `PORT`). Health check: `/health`.
@@ -29,5 +30,5 @@ Abre em http://localhost:3000 (porta pela variável `PORT`). Health check: `/hea
 A câmera exige **https**. Funciona como app Node (Shard Cloud, Render, etc. — há `Dockerfile`) (precisa de Postgres).
 
 ## Atenção
-- Rosto é dado biométrico (LGPD): colete autorização dos alunos.
+- Rosto é dado biométrico e CPF é dado pessoal (LGPD): colete autorização dos alunos.
 - Ajuste `LIMIAR` em `index.html` (menor = mais rigoroso).

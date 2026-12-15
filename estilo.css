@@ -37,8 +37,8 @@ button:disabled { opacity: .55; cursor: default; }
 
 /* Campos */
 label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
-input[type=text], input[type=search], input[type=date], input[type=password] { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 8px; background: #f8fbfd; color: var(--texto); width: 100%; }
-input[aria-invalid="true"] { border-color: var(--erro); }
+input[type=text], input[type=search], input[type=date], input[type=password], input[type=tel], select { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 8px; background: #f8fbfd; color: var(--texto); width: 100%; }
+input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--erro); }
 .erro-campo { color: var(--erro); font-size: 14px; margin: 6px 0 0; min-height: 0; }
 .erro-campo:empty { display: none; }
 

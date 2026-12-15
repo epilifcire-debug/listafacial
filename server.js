@@ -3,6 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
+const { dadosAluno } = require('./validar');
 const { Pool } = require('pg');
 
 const ROOT = __dirname;
@@ -30,8 +31,8 @@ async function criarTabelas() {
     CREATE TABLE IF NOT EXISTS presenca.alunos (
       id uuid PRIMARY KEY,
       nome text NOT NULL,
-      foto text NOT NULL,          -- JPEG pequeno em data URL
-      descritores jsonb NOT NULL,  -- vetores de 128 números usados no reconhecimento
+      foto text,                   -- JPEG pequeno em data URL (o rosto é cadastrado depois)
+      descritores jsonb,           -- vetores de 128 números usados no reconhecimento
       criado_em timestamptz NOT NULL DEFAULT now()
     );
     CREATE TABLE IF NOT EXISTS presenca.presencas (
@@ -41,7 +42,10 @@ async function criarTabelas() {
       data date NOT NULL,
       hora text NOT NULL,
       UNIQUE (aluno_id, data)
-    );`);
+    );
+    ALTER TABLE presenca.alunos ADD COLUMN IF NOT EXISTS cpf text, ADD COLUMN IF NOT EXISTS celular text,
+      ALTER COLUMN foto DROP NOT NULL, ALTER COLUMN descritores DROP NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS alunos_cpf ON presenca.alunos (cpf);`);
 }
 
 const json = (res, status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
@@ -86,31 +90,41 @@ async function api(req, res, url) {
   if (id && !/^[0-9a-f-]{36}$/.test(id)) return json(res, 404, { erro: 'Não encontrado' });
 
   if (recurso === 'alunos' && m === 'GET' && !id) {
-    const r = await db.query('SELECT id, nome, descritores FROM presenca.alunos ORDER BY nome');
+    const r = await db.query('SELECT id, nome, cpf, celular, descritores FROM presenca.alunos ORDER BY nome');
     return json(res, 200, r.rows);
   }
   if (recurso === 'alunos' && m === 'GET' && sub === 'foto') {
     const r = await db.query('SELECT foto FROM presenca.alunos WHERE id = $1', [id]);
-    if (!r.rows[0]) return json(res, 404, { erro: 'Não encontrado' });
+    if (!r.rows[0]?.foto) return json(res, 404, { erro: 'Não encontrado' });
     const img = Buffer.from(r.rows[0].foto.split(',')[1], 'base64');
     res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Content-Length': img.length, 'Cache-Control': 'private, no-store' });
     return res.end(img);
   }
-  if (recurso === 'alunos' && m === 'PATCH' && id) {
-    const { nome } = await lerCorpo(req);
-    if (typeof nome !== 'string' || !nome.trim() || nome.length > 100) return json(res, 400, { erro: 'Nome inválido' });
-    await db.query('UPDATE presenca.alunos SET nome = $2 WHERE id = $1', [id, nome.trim()]);
-    await db.query('UPDATE presenca.presencas SET nome = $2 WHERE aluno_id = $1', [id, nome.trim()]);
-    return json(res, 200, { ok: true });
+  if (recurso === 'alunos' && m === 'PATCH' && id && !sub) {
+    const d = dadosAluno(await lerCorpo(req));
+    if (d.erro) return json(res, 400, d);
+    try {
+      const r = await db.query('UPDATE presenca.alunos SET nome = $2, cpf = $3, celular = $4 WHERE id = $1', [id, d.nome, d.cpf, d.celular]);
+      if (!r.rowCount) return json(res, 404, { erro: 'Não encontrado' });
+    } catch (e) { if (e.code === '23505') return json(res, 409, { erro: 'Este CPF já está cadastrado em outro aluno.' }); throw e; }
+    await db.query('UPDATE presenca.presencas SET nome = $2 WHERE aluno_id = $1', [id, d.nome]);
+    return json(res, 200, d);
   }
-  if (recurso === 'alunos' && m === 'POST') {
-    const { nome, foto, descritores } = await lerCorpo(req);
-    if (typeof nome !== 'string' || !nome.trim() || nome.length > 100) return json(res, 400, { erro: 'Nome inválido' });
+  if (recurso === 'alunos' && m === 'PUT' && id && sub === 'rosto') {
+    const { foto, descritores } = await lerCorpo(req);
     if (typeof foto !== 'string' || !foto.startsWith('data:image/jpeg;base64,')) return json(res, 400, { erro: 'Foto inválida' });
     if (!descritoresValidos(descritores)) return json(res, 400, { erro: 'Rosto inválido' });
-    const novo = { id: crypto.randomUUID(), nome: nome.trim(), descritores };
-    await db.query('INSERT INTO presenca.alunos (id, nome, foto, descritores) VALUES ($1, $2, $3, $4)',
-      [novo.id, novo.nome, foto, JSON.stringify(descritores)]);
+    const r = await db.query('UPDATE presenca.alunos SET foto = $2, descritores = $3 WHERE id = $1', [id, foto, JSON.stringify(descritores)]);
+    if (!r.rowCount) return json(res, 404, { erro: 'Não encontrado' });
+    return json(res, 200, { ok: true });
+  }
+  if (recurso === 'alunos' && m === 'POST' && !id) {
+    const d = dadosAluno(await lerCorpo(req));
+    if (d.erro) return json(res, 400, d);
+    const novo = { id: crypto.randomUUID(), ...d, descritores: null };
+    try {
+      await db.query('INSERT INTO presenca.alunos (id, nome, cpf, celular) VALUES ($1, $2, $3, $4)', [novo.id, d.nome, d.cpf, d.celular]);
+    } catch (e) { if (e.code === '23505') return json(res, 409, { erro: 'Este CPF já está cadastrado.' }); throw e; }
     return json(res, 201, novo);
   }
   if (recurso === 'alunos' && m === 'DELETE' && id) {
