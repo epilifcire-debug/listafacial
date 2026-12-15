@@ -20,7 +20,7 @@
   .coluna { display: grid; gap: 16px; align-content: start; min-width: 0; }
   .painel h2 { font-size: 16px; margin-bottom: 12px; }
   .cam { background: var(--texto); border-radius: 12px; overflow: hidden; aspect-ratio: 4/3; }
-  video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+  video { width: 100%; height: 100%; object-fit: cover; display: block; }
   #flash { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px; font-family: var(--titulo); font-size: 20px; font-weight: 600; text-align: center; color: #fff; background: var(--ok); display: none; z-index: 3; }
   .linha { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
   #status { font-size: 14px; color: var(--muted); margin: 0; min-height: 1.5em; flex: 1 1 200px; }
@@ -263,7 +263,7 @@ $('btnCsvTudo').onclick = async () => baixar('presenca-completa.csv', csv(await 
     ]);
   } catch { return status('Erro ao carregar os modelos de reconhecimento.'); }
   try {
-    $('video').srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: 640, height: 480 } });
+    $('video').srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: 640, height: 480 } });
     // ler o vídeo antes do primeiro quadro trava o reconhecimento: espera a imagem chegar
     if ($('video').readyState < 2) await new Promise(ok => $('video').addEventListener('loadeddata', ok, { once: true }));
   } catch { return status('Sem acesso à câmera. Permita a câmera no navegador (precisa de https).'); }
