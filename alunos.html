@@ -32,7 +32,16 @@
   .novo { margin-bottom: 20px; }
   .novo h2 { font-size: 16px; margin-bottom: 12px; }
   .campos { display: grid; gap: 12px; grid-template-columns: 1fr; }
-  @media (min-width: 760px) { .campos { grid-template-columns: 2fr 1fr 1fr auto; align-items: start; } .campos .enviar { padding-top: 28px; } }
+  @media (min-width: 760px) { .campos { grid-template-columns: 2fr 1fr 1fr; align-items: start; } }
+  .campos .foto-campo, .campos .enviar { grid-column: 1 / -1; }
+  .foto-linha { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .rotulo { font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+  .botao-arquivo { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; margin: 0; border-radius: 8px; border: 1px solid var(--borda); background: var(--superficie); font-size: 16px; cursor: pointer; transition: opacity 150ms ease-out; }
+  .botao-arquivo:hover { opacity: .88; }
+  #nFoto:focus-visible + .botao-arquivo { outline: 2px solid var(--ceu); outline-offset: 2px; }
+  #nFoto[aria-invalid="true"] + .botao-arquivo { border-color: var(--erro); }
+  #nPrevia { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--borda); }
+  .foto-campo .muted { margin: 6px 0 0; }
   .card .info { padding: 0 12px; font-size: 14px; color: var(--muted); }
   .card .info div { overflow-wrap: anywhere; }
   .sem-rosto { aspect-ratio: 4/3; background: var(--fundo); display: grid; place-content: center; text-align: center; gap: 4px; color: var(--muted); font-size: 14px; }
@@ -55,9 +64,20 @@
       <div><label for="nNome">Nome completo</label><input type="text" id="nNome" autocomplete="off" aria-describedby="eNome"><p class="erro-campo" id="eNome"></p></div>
       <div><label for="nCpf">CPF</label><input type="text" id="nCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" aria-describedby="eCpf"><p class="erro-campo" id="eCpf"></p></div>
       <div><label for="nCel">Celular</label><input type="tel" id="nCel" autocomplete="off" placeholder="(00)00000-0000" aria-describedby="eCel"><p class="erro-campo" id="eCel"></p></div>
+      <div class="foto-campo">
+        <div class="rotulo" id="tFoto">Foto do rosto (opcional)</div>
+        <div class="foto-linha">
+          <img id="nPrevia" alt="Prévia da foto do aluno" hidden>
+          <input type="file" id="nFoto" class="sr" accept="image/*" aria-describedby="tFoto dFoto eFoto">
+          <label for="nFoto" class="botao-arquivo" id="lFoto">Tirar ou escolher foto</label>
+          <button type="button" id="nRemover" hidden>Remover foto</button>
+        </div>
+        <p class="muted" id="dFoto">Tire ou escolha uma foto do aluno de frente, com boa luz e só ele na imagem. Sem foto agora, cadastre o rosto depois pela câmera da chamada.</p>
+        <p class="erro-campo" id="eFoto"></p>
+      </div>
       <div class="enviar"><button class="primario" id="btnNovo">Cadastrar aluno</button></div>
     </form>
-    <p class="muted">O aluno não tem acesso ao app. Depois de cadastrar, adicione o rosto pela câmera na tela de chamada.</p>
+    <p class="muted">O aluno não tem acesso ao app.</p>
   </section>
   <div class="cabeca">
     <h1>Alunos cadastrados (<span id="qtd">…</span>)</h1>
@@ -128,6 +148,66 @@ async function salvarCampos(cs, enviar) {
   catch (e) { const alvo = /CPF/.test(e.message) ? cs[1] : /elular/.test(e.message) ? cs[2] : cs[0]; alvo.mostrar(e.message); alvo.inp.focus(); return false; }
 }
 
+// Foto no cadastro: o reconhecimento (face-api) só é baixado quando o admin escolhe uma foto.
+let faceapiPronto = null, rostoNovo = null; // rostoNovo = { foto, descritores } da foto escolhida
+function carregarFaceApi() {
+  faceapiPronto = faceapiPronto || new Promise((ok, falha) => {
+    const sc = document.createElement('script'); sc.src = 'face-api.js'; sc.onload = ok;
+    sc.onerror = () => falha(new Error('Não consegui carregar o reconhecimento. Verifique a internet.'));
+    document.head.append(sc);
+  }).then(() => Promise.all([faceapi.nets.tinyFaceDetector, faceapi.nets.faceLandmark68Net, faceapi.nets.faceRecognitionNet].map(n => n.loadFromUri('model'))));
+  faceapiPronto.catch(() => { faceapiPronto = null; }); // deixa tentar de novo
+  return faceapiPronto;
+}
+
+async function lerFoto(arquivo) {
+  await carregarFaceApi();
+  const img = await createImageBitmap(arquivo).catch(() => { throw new Error('Não consegui abrir esta imagem. Use uma foto JPG ou PNG.'); });
+  const esc = Math.min(1, 800 / Math.max(img.width, img.height)); // fotos de celular são grandes: reduz antes de ler
+  const c = document.createElement('canvas'); c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
+  c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
+  const rs = await faceapi.detectAllFaces(c, opts).withFaceLandmarks().withFaceDescriptors();
+  if (!rs.length) throw new Error('Não encontrei um rosto nesta foto. Use uma foto de frente e com boa luz.');
+  if (rs.length > 1) throw new Error('A foto tem mais de um rosto. Use uma foto só do aluno.');
+  // segunda leitura com a foto espelhada: com uma foto só, ajuda o reconhecimento
+  const m = document.createElement('canvas'); m.width = c.width; m.height = c.height;
+  const g = m.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0);
+  const r2 = await faceapi.detectSingleFace(m, opts).withFaceLandmarks().withFaceDescriptor();
+  const descritores = [rs[0], r2].filter(Boolean).map(r => Array.from(r.descriptor));
+  // recorte 4:3 em volta do rosto, como as fotos da câmera
+  const b = rs[0].detection.box;
+  let cw = b.width * 2.2, ch = cw * 3 / 4;
+  if (ch > c.height) { ch = c.height; cw = ch * 4 / 3; }
+  if (cw > c.width) { cw = c.width; ch = cw * 3 / 4; }
+  const x0 = Math.min(Math.max(b.x + b.width / 2 - cw / 2, 0), c.width - cw), y0 = Math.min(Math.max(b.y + b.height / 2 - ch / 2, 0), c.height - ch);
+  const f = document.createElement('canvas'); f.width = 320; f.height = 240;
+  f.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, 320, 240);
+  const parecido = alunos.filter(a => a.descritores).map(a => ({ a, d: Math.min(...a.descritores.map(x => faceapi.euclideanDistance(x, descritores[0]))) })).sort((x, y) => x.d - y.d)[0];
+  return { foto: f.toDataURL('image/jpeg', 0.8), descritores, parecido: parecido && parecido.d < 0.5 ? parecido.a.nome : null };
+}
+
+function limparFoto() {
+  rostoNovo = null; $('nFoto').value = ''; $('nPrevia').hidden = $('nRemover').hidden = true; $('lFoto').textContent = 'Tirar ou escolher foto'; $('nPrevia').removeAttribute('src');
+  $('eFoto').textContent = ''; $('nFoto').removeAttribute('aria-invalid');
+}
+$('nRemover').onclick = () => { limparFoto(); $('nFoto').focus(); };
+$('nFoto').onchange = async () => {
+  const arquivo = $('nFoto').files[0];
+  rostoNovo = null; $('eFoto').textContent = ''; $('nFoto').removeAttribute('aria-invalid');
+  if (!arquivo) return limparFoto();
+  $('btnNovo').disabled = true; $('dFoto').dataset.txt ||= $('dFoto').textContent; $('dFoto').textContent = 'Procurando o rosto na foto…';
+  try {
+    rostoNovo = await lerFoto(arquivo);
+    $('nPrevia').src = rostoNovo.foto; $('nPrevia').hidden = $('nRemover').hidden = false; $('lFoto').textContent = 'Trocar foto';
+    $('dFoto').textContent = rostoNovo.parecido ? `Rosto encontrado. Atenção: parece com ${rostoNovo.parecido}, que já está cadastrado.` : 'Rosto encontrado. A foto será salva junto com o cadastro.';
+  } catch (e) {
+    limparFoto(); $('dFoto').textContent = $('dFoto').dataset.txt;
+    $('eFoto').textContent = e.message; $('nFoto').setAttribute('aria-invalid', 'true');
+  }
+  $('btnNovo').disabled = false;
+};
+
 const novo = [campo($('nNome'), $('eNome'), 'nome'), campo($('nCpf'), $('eCpf'), 'cpf', fmtCpf), campo($('nCel'), $('eCel'), 'cel', fmtCel)];
 $('formNovo').onsubmit = async e => {
   e.preventDefault();
@@ -136,9 +216,15 @@ $('formNovo').onsubmit = async e => {
     const a = await api('alunos', { method: 'POST', body: JSON.stringify(dados) });
     alunos.push(a); alunos.sort((x, y) => x.nome.localeCompare(y.nome));
     $('status').textContent = `${a.nome} cadastrado. Falta cadastrar o rosto.`;
+    if (!rostoNovo) return;
+    try {
+      await api(`alunos/${a.id}/rosto`, { method: 'PUT', body: JSON.stringify({ foto: rostoNovo.foto, descritores: rostoNovo.descritores }) });
+      a.descritores = rostoNovo.descritores;
+      $('status').textContent = `${a.nome} cadastrado com foto. Já pode ser reconhecido na chamada.`;
+    } catch (e) { $('status').textContent = `${a.nome} cadastrado, mas a foto não foi salva (${e.message}). Cadastre o rosto depois.`; }
   });
   $('btnNovo').disabled = false;
-  if (ok) { $('formNovo').reset(); $('busca').value = ''; render(); $('nNome').focus(); }
+  if (ok) { $('formNovo').reset(); limparFoto(); if ($('dFoto').dataset.txt) $('dFoto').textContent = $('dFoto').dataset.txt; $('busca').value = ''; render(); $('nNome').focus(); }
 };
 
 function render() {
