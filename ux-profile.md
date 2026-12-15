@@ -33,6 +33,9 @@ Ler antes de qualquer mudança de layout, cor, tipografia ou texto de interface.
 | /login.html | formulário (onda de entrada/saída) |
 | / | painel de trabalho: câmera + cadastro + lista do dia |
 | /alunos.html | lista em grade (foto + nome), renomear no cartão, excluir com confirmação |
+| /empresas.html | formulário + lista, editar na linha |
+| /aulas.html | formulário + lista (dias como caixas), encerrar/reativar |
+| /relatorio.html | relatório imprimível (tabela), filtros mês + empresa |
 | 404 / 500 / offline | `erro.html` |
 
 ## Movimento

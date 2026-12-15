@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { dadosAluno } = require('./validar');
+const { dadosAluno, dadosEmpresa, dadosAula, UUID } = require('./validar');
 const { Pool } = require('pg');
 
 const ROOT = __dirname;
@@ -20,10 +20,11 @@ if (!process.env.DATABASE_URL || Object.values(USUARIOS).some(u => !u.senha)) {
 
 const db = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
 const TZ = "'America/Sao_Paulo'";
+const SEM_AULA = '00000000-0000-0000-0000-000000000000'; // presença registrada sem aula escolhida
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.css': 'text/css; charset=utf-8' };
-const PERMITIDOS = /^\/(index\.html|alunos\.html|login\.html|erro\.html|estilo\.css|onda\.js|pwa\.js|sw\.js|manifest\.webmanifest|face-api\.js|(model|img)\/[\w.-]+)$/;
-const PAGINAS_PROTEGIDAS = ['/index.html', '/alunos.html']; // só os arquivos do app, nada de server.js/.git
+const PERMITIDOS = /^\/(index\.html|alunos\.html|empresas\.html|aulas\.html|relatorio\.html|comum\.js|login\.html|erro\.html|estilo\.css|onda\.js|pwa\.js|sw\.js|manifest\.webmanifest|face-api\.js|(model|img)\/[\w.-]+)$/;
+const PAGINAS_PROTEGIDAS = ['/index.html', '/alunos.html', '/empresas.html', '/aulas.html', '/relatorio.html']; // só os arquivos do app, nada de server.js/.git
 
 async function criarTabelas() {
   await db.query(`
@@ -45,7 +46,65 @@ async function criarTabelas() {
     );
     ALTER TABLE presenca.alunos ADD COLUMN IF NOT EXISTS cpf text, ADD COLUMN IF NOT EXISTS celular text,
       ALTER COLUMN foto DROP NOT NULL, ALTER COLUMN descritores DROP NOT NULL;
-    CREATE UNIQUE INDEX IF NOT EXISTS alunos_cpf ON presenca.alunos (cpf);`);
+    CREATE UNIQUE INDEX IF NOT EXISTS alunos_cpf ON presenca.alunos (cpf);
+    CREATE TABLE IF NOT EXISTS presenca.empresas (
+      id uuid PRIMARY KEY,
+      nome text NOT NULL,
+      cnpj text,
+      responsavel text,
+      criado_em timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS empresas_cnpj ON presenca.empresas (cnpj);
+    CREATE TABLE IF NOT EXISTS presenca.aulas (
+      id uuid PRIMARY KEY,
+      nome text NOT NULL,
+      empresa_id uuid NOT NULL REFERENCES presenca.empresas(id),
+      dias int[] NOT NULL,          -- dias da semana: 0 = domingo ... 6 = sábado
+      hora text NOT NULL,           -- HH:MM
+      ativa boolean NOT NULL DEFAULT true,
+      criado_em timestamptz NOT NULL DEFAULT now()
+    );
+    ALTER TABLE presenca.alunos ADD COLUMN IF NOT EXISTS empresa_id uuid REFERENCES presenca.empresas(id);
+    ALTER TABLE presenca.presencas ADD COLUMN IF NOT EXISTS aula_id uuid REFERENCES presenca.aulas(id);
+    -- 1 presença por aluno por dia e por aula (antes era só por dia)
+    ALTER TABLE presenca.presencas DROP CONSTRAINT IF EXISTS presencas_aluno_id_data_key;
+    CREATE UNIQUE INDEX IF NOT EXISTS presencas_unica ON presenca.presencas (aluno_id, data, (coalesce(aula_id, '${SEM_AULA}'::uuid)));`);
+}
+
+// Cadastros simples (empresas e aulas): listar, criar, alterar e excluir.
+const CADASTROS = {
+  empresas: { valida: dadosEmpresa, campos: ['nome', 'cnpj', 'responsavel'], ordem: 'nome',
+    extra: ', (SELECT count(*) FROM presenca.alunos a WHERE a.empresa_id = empresas.id)::int alunos',
+    repetido: 'Este CNPJ já está cadastrado.', emUso: 'A empresa tem alunos ou aulas. Mude-os de empresa antes de excluir.' },
+  aulas: { valida: dadosAula, campos: ['nome', 'empresa_id', 'dias', 'hora', 'ativa'], ordem: 'ativa DESC, hora, nome',
+    repetido: 'Aula repetida.', emUso: 'Esta aula já tem presenças registradas. Marque como encerrada em vez de excluir.' },
+};
+async function cadastro(req, res, recurso, id) {
+  const t = CADASTROS[recurso], m = req.method, cols = t.campos.join(', ');
+  try {
+    if (m === 'GET' && !id) return json(res, 200, (await db.query(`SELECT id, ${cols}${t.extra || ''} FROM presenca.${recurso} ORDER BY ${t.ordem}`)).rows);
+    if (m === 'DELETE' && id) {
+      const r = await db.query(`DELETE FROM presenca.${recurso} WHERE id = $1`, [id]);
+      return r.rowCount ? json(res, 200, { ok: true }) : json(res, 404, { erro: 'Não encontrado' });
+    }
+    if ((m === 'POST' && !id) || (m === 'PATCH' && id)) {
+      const d = t.valida(await lerCorpo(req));
+      if (d.erro) return json(res, 400, d);
+      const vals = t.campos.map(c => d[c]);
+      if (m === 'POST') {
+        const novo = { id: crypto.randomUUID(), ...d };
+        await db.query(`INSERT INTO presenca.${recurso} (id, ${cols}) VALUES ($1, ${t.campos.map((_, i) => '$' + (i + 2))})`, [novo.id, ...vals]);
+        return json(res, 201, novo);
+      }
+      const r = await db.query(`UPDATE presenca.${recurso} SET ${t.campos.map((c, i) => `${c} = $${i + 2}`)} WHERE id = $1`, [id, ...vals]);
+      return r.rowCount ? json(res, 200, { id, ...d }) : json(res, 404, { erro: 'Não encontrado' });
+    }
+  } catch (e) {
+    if (e.code === '23505') return json(res, 409, { erro: t.repetido });
+    if (e.code === '23503') return json(res, 409, { erro: m === 'DELETE' ? t.emUso : 'Empresa não encontrada. Recarregue a página.' });
+    throw e;
+  }
+  return json(res, 404, { erro: 'Não encontrado' });
 }
 
 const json = (res, status, obj) => { res.writeHead(status, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
@@ -88,9 +147,10 @@ async function api(req, res, url) {
   if (!quem) return json(res, 401, { erro: 'Faça login' });
   if (recurso === 'eu') return json(res, 200, { usuario: quem, papel: USUARIOS[quem].papel });
   if (id && !/^[0-9a-f-]{36}$/.test(id)) return json(res, 404, { erro: 'Não encontrado' });
+  if (Object.hasOwn(CADASTROS, recurso)) return cadastro(req, res, recurso, id);
 
   if (recurso === 'alunos' && m === 'GET' && !id) {
-    const r = await db.query('SELECT id, nome, cpf, celular, descritores FROM presenca.alunos ORDER BY nome');
+    const r = await db.query('SELECT id, nome, cpf, celular, empresa_id, descritores FROM presenca.alunos ORDER BY nome');
     return json(res, 200, r.rows);
   }
   if (recurso === 'alunos' && m === 'GET' && sub === 'foto') {
@@ -104,9 +164,13 @@ async function api(req, res, url) {
     const d = dadosAluno(await lerCorpo(req));
     if (d.erro) return json(res, 400, d);
     try {
-      const r = await db.query('UPDATE presenca.alunos SET nome = $2, cpf = $3, celular = $4 WHERE id = $1', [id, d.nome, d.cpf, d.celular]);
+      const r = await db.query('UPDATE presenca.alunos SET nome = $2, cpf = $3, celular = $4, empresa_id = $5 WHERE id = $1', [id, d.nome, d.cpf, d.celular, d.empresa_id]);
       if (!r.rowCount) return json(res, 404, { erro: 'Não encontrado' });
-    } catch (e) { if (e.code === '23505') return json(res, 409, { erro: 'Este CPF já está cadastrado em outro aluno.' }); throw e; }
+    } catch (e) {
+      if (e.code === '23505') return json(res, 409, { erro: 'Este CPF já está cadastrado em outro aluno.' });
+      if (e.code === '23503') return json(res, 409, { erro: 'Empresa não encontrada. Recarregue a página.' });
+      throw e;
+    }
     await db.query('UPDATE presenca.presencas SET nome = $2 WHERE aluno_id = $1', [id, d.nome]);
     return json(res, 200, d);
   }
@@ -123,8 +187,12 @@ async function api(req, res, url) {
     if (d.erro) return json(res, 400, d);
     const novo = { id: crypto.randomUUID(), ...d, descritores: null };
     try {
-      await db.query('INSERT INTO presenca.alunos (id, nome, cpf, celular) VALUES ($1, $2, $3, $4)', [novo.id, d.nome, d.cpf, d.celular]);
-    } catch (e) { if (e.code === '23505') return json(res, 409, { erro: 'Este CPF já está cadastrado.' }); throw e; }
+      await db.query('INSERT INTO presenca.alunos (id, nome, cpf, celular, empresa_id) VALUES ($1, $2, $3, $4, $5)', [novo.id, d.nome, d.cpf, d.celular, d.empresa_id]);
+    } catch (e) {
+      if (e.code === '23505') return json(res, 409, { erro: 'Este CPF já está cadastrado.' });
+      if (e.code === '23503') return json(res, 409, { erro: 'Empresa não encontrada. Recarregue a página.' });
+      throw e;
+    }
     return json(res, 201, novo);
   }
   if (recurso === 'alunos' && m === 'DELETE' && id) {
@@ -133,21 +201,44 @@ async function api(req, res, url) {
   }
   if (recurso === 'presencas' && m === 'GET') {
     const data = new URL(req.url, 'http://x').searchParams.get('data');
-    const r = data
-      ? await db.query("SELECT aluno_id, nome, to_char(data, 'YYYY-MM-DD') data, hora FROM presenca.presencas WHERE data = $1 ORDER BY hora", [data])
-      : await db.query("SELECT aluno_id, nome, to_char(data, 'YYYY-MM-DD') data, hora FROM presenca.presencas ORDER BY data, hora");
+    if (data && !/^\d{4}-\d{2}-\d{2}$/.test(data)) return json(res, 400, { erro: 'Data inválida' });
+    const sql = `SELECT p.aluno_id, p.nome, to_char(p.data, 'YYYY-MM-DD') data, p.hora, p.aula_id, a.nome || ' ' || a.hora aula
+      FROM presenca.presencas p LEFT JOIN presenca.aulas a ON a.id = p.aula_id`;
+    const r = data ? await db.query(sql + ' WHERE p.data = $1 ORDER BY p.hora', [data]) : await db.query(sql + ' ORDER BY p.data, p.hora');
     return json(res, 200, r.rows);
   }
   if (recurso === 'presencas' && m === 'POST') {
-    const { aluno_id } = await lerCorpo(req);
-    // data e hora do servidor no fuso de Brasília; 1 presença por aluno por dia
-    const r = await db.query(`
-      INSERT INTO presenca.presencas (aluno_id, nome, data, hora)
-      SELECT id, nome, (now() AT TIME ZONE ${TZ})::date, to_char(now() AT TIME ZONE ${TZ}, 'HH24:MI')
-      FROM presenca.alunos WHERE id = $1
-      ON CONFLICT (aluno_id, data) DO NOTHING
-      RETURNING aluno_id, nome, to_char(data, 'YYYY-MM-DD') data, hora`, [aluno_id]);
-    return json(res, 200, { nova: r.rowCount === 1, presenca: r.rows[0] });
+    const { aluno_id, aula_id = null } = await lerCorpo(req);
+    if (!UUID.test(String(aluno_id)) || (aula_id !== null && !UUID.test(String(aula_id)))) return json(res, 400, { erro: 'Dados inválidos' });
+    // data e hora do servidor no fuso de Brasília; 1 presença por aluno, por dia, por aula
+    try {
+      const r = await db.query(`
+        INSERT INTO presenca.presencas (aluno_id, nome, data, hora, aula_id)
+        SELECT id, nome, (now() AT TIME ZONE ${TZ})::date, to_char(now() AT TIME ZONE ${TZ}, 'HH24:MI'), $2
+        FROM presenca.alunos WHERE id = $1
+        ON CONFLICT (aluno_id, data, (coalesce(aula_id, '${SEM_AULA}'::uuid))) DO NOTHING
+        RETURNING aluno_id, nome, to_char(data, 'YYYY-MM-DD') data, hora, aula_id`, [aluno_id, aula_id]);
+      return json(res, 200, { nova: r.rowCount === 1, presenca: r.rows[0] });
+    } catch (e) { if (e.code === '23503') return json(res, 409, { erro: 'Aula não encontrada. Recarregue a página.' }); throw e; }
+  }
+  if (recurso === 'relatorio' && m === 'GET') {
+    // Frequência do mês por empresa: aulas realizadas = dias em que cada aula da empresa teve presença.
+    const q = new URL(req.url, 'http://x').searchParams, mes = q.get('mes'), empresa = q.get('empresa');
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes || '') || !UUID.test(empresa || '')) return json(res, 400, { erro: 'Escolha o mês e a empresa.' });
+    const e = (await db.query('SELECT nome, cnpj, responsavel FROM presenca.empresas WHERE id = $1', [empresa])).rows[0];
+    if (!e) return json(res, 404, { erro: 'Empresa não encontrada.' });
+    const periodo = `p.data >= ($2 || '-01')::date AND p.data < ($2 || '-01')::date + interval '1 month'`;
+    const aulas = (await db.query(`
+      SELECT DISTINCT p.aula_id, to_char(p.data, 'YYYY-MM-DD') data, a.nome, a.hora
+      FROM presenca.presencas p JOIN presenca.aulas a ON a.id = p.aula_id
+      WHERE a.empresa_id = $1 AND ${periodo} ORDER BY data, a.hora`, [empresa, mes])).rows;
+    const alunos = (await db.query(`
+      SELECT al.nome, al.cpf, count(p.id)::int presencas
+      FROM presenca.alunos al
+      LEFT JOIN presenca.presencas p ON p.aluno_id = al.id AND ${periodo}
+        AND p.aula_id IN (SELECT id FROM presenca.aulas WHERE empresa_id = $1)
+      WHERE al.empresa_id = $1 GROUP BY al.id ORDER BY al.nome`, [empresa, mes])).rows;
+    return json(res, 200, { empresa: e, mes, aulas, alunos });
   }
   json(res, 404, { erro: 'Não encontrado' });
 }

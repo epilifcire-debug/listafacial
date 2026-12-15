@@ -32,7 +32,7 @@
   .novo { margin-bottom: 20px; }
   .novo h2 { font-size: 16px; margin-bottom: 12px; }
   .campos { display: grid; gap: 12px; grid-template-columns: 1fr; }
-  @media (min-width: 760px) { .campos { grid-template-columns: 2fr 1fr 1fr; align-items: start; } }
+  @media (min-width: 760px) { .campos { grid-template-columns: 2fr 1fr 1fr; align-items: start; } .campos .empresa { grid-column: 1 / 2; } }
   .campos .foto-campo, .campos .enviar { grid-column: 1 / -1; }
   .foto-linha { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
   .rotulo { font-size: 14px; font-weight: 500; margin-bottom: 6px; }
@@ -47,6 +47,7 @@
   .sem-rosto { aspect-ratio: 4/3; background: var(--fundo); display: grid; place-content: center; text-align: center; gap: 4px; color: var(--muted); font-size: 14px; }
   .sem-rosto a { font-weight: 500; }
   .card form label { font-size: 13px; margin: 8px 0 4px; }
+  .cabeca select { width: auto; min-width: 200px; }
 </style>
 </head>
 <body>
@@ -54,7 +55,7 @@
 <header class="topo">
   <a href="/" class="marca"><img src="/img/marca.png" alt="" width="36" height="36"><span>Presença Facial</span></a>
   <span id="quem"></span>
-  <nav aria-label="Principal"><a href="/">Chamada</a><a href="/alunos.html" aria-current="page">Alunos</a></nav>
+  <nav aria-label="Principal"><a href="/">Chamada</a><a href="/alunos.html" aria-current="page">Alunos</a><a href="/aulas.html">Aulas</a><a href="/empresas.html">Empresas</a><a href="/relatorio.html">Relatório</a></nav>
   <button id="sair">Sair</button>
 </header>
 <main>
@@ -64,6 +65,7 @@
       <div><label for="nNome">Nome completo</label><input type="text" id="nNome" autocomplete="off" aria-describedby="eNome"><p class="erro-campo" id="eNome"></p></div>
       <div><label for="nCpf">CPF</label><input type="text" id="nCpf" inputmode="numeric" autocomplete="off" placeholder="000.000.000-00" aria-describedby="eCpf"><p class="erro-campo" id="eCpf"></p></div>
       <div><label for="nCel">Celular</label><input type="tel" id="nCel" autocomplete="off" placeholder="(00)00000-0000" aria-describedby="eCel"><p class="erro-campo" id="eCel"></p></div>
+      <div class="empresa"><label for="nEmpresa">Empresa</label><select id="nEmpresa" aria-describedby="eEmpresa"></select><p class="erro-campo" id="eEmpresa"></p></div>
       <div class="foto-campo">
         <div class="rotulo" id="tFoto">Foto do rosto (opcional)</div>
         <div class="foto-linha">
@@ -77,39 +79,24 @@
       </div>
       <div class="enviar"><button class="primario" id="btnNovo">Cadastrar aluno</button></div>
     </form>
-    <p class="muted">O aluno não tem acesso ao app.</p>
+    <p class="muted">O aluno não tem acesso ao app. A empresa identifica o aluno no relatório de frequência.</p>
   </section>
   <div class="cabeca">
     <h1>Alunos cadastrados (<span id="qtd">…</span>)</h1>
+    <label for="filtroEmpresa" class="sr">Filtrar por empresa</label>
+    <select id="filtroEmpresa"><option value="">Todas as empresas</option></select>
     <label for="busca" class="sr">Buscar aluno</label>
     <input type="search" id="busca" placeholder="Nome ou CPF">
   </div>
   <p id="status" role="status"></p>
   <div class="grade" id="grade" aria-busy="true"></div>
 </main>
-<dialog class="confirmar" id="dlgExcluir" aria-labelledby="dlgTitulo">
-  <h2 id="dlgTitulo"></h2>
-  <p>Os dados, o rosto e todas as presenças deste aluno serão apagados. Não dá para desfazer.</p>
-  <form method="dialog" class="acoes">
-    <button value="nao" autofocus>Cancelar</button>
-    <button value="sim" class="perigo-cheio">Excluir aluno</button>
-  </form>
-</dialog>
 <footer class="assinatura"><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a><span class="versao">v__VERSAO__</span></footer>
+<script src="comum.js"></script>
 <script>
-const $ = id => document.getElementById(id);
-let alunos = [], editando = null;
-
-async function api(caminho, opcoes = {}) {
-  const r = await fetch('/api/' + caminho, { ...opcoes, headers: { 'Content-Type': 'application/json' } });
-  if (r.status === 401) { location.replace('/login.html'); throw new Error('Faça login'); }
-  const d = await r.json();
-  if (!r.ok) throw new Error(d.erro || 'Erro no servidor');
-  return d;
-}
+let alunos = [], empresas = [], editando = null;
 
 // Mesmas regras do servidor (validar.js), para avisar no campo antes de enviar.
-const dig = v => v.replace(/\D/g, '');
 function cpfValido(c) {
   if (!/^\d{11}$/.test(c) || /^(\d)\1{10}$/.test(c)) return false;
   for (const n of [9, 10]) { let s = 0; for (let i = 0; i < n; i++) s += c[i] * (n + 1 - i); if ((s * 10) % 11 % 10 != c[n]) return false; }
@@ -119,33 +106,17 @@ const REGRAS = {
   nome: v => /\S+\s+\S+/.test(v.trim()) ? '' : 'Digite o nome completo (nome e sobrenome).',
   cpf: v => cpfValido(dig(v)) ? '' : 'CPF inválido. Confira os 11 números.',
   cel: v => /^[1-9]{2}9?\d{8}$/.test(dig(v)) ? '' : 'Celular inválido. Use DDD + número.',
+  empresa: v => v ? '' : 'Escolha a empresa do aluno.',
 };
-const fmtCpf = v => dig(v).slice(0, 11).replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2');
-const fmtCel = v => { const d = dig(v).slice(0, 11); return d.length < 3 ? d : `(${d.slice(0, 2)})` + (d.length > 10 ? d.slice(2, 7) + '-' + d.slice(7) : d.slice(2, 6) + (d.length > 6 ? '-' + d.slice(6) : '')); };
+const nomeEmpresa = id => (empresas.find(e => e.id === id) || {}).nome;
+// erro vindo do servidor vai para o campo certo
+const alvoErro = cs => msg => /CPF/.test(msg) ? cs[1] : /elular/.test(msg) ? cs[2] : /mpresa/.test(msg) ? cs[3] : cs[0];
 
-// liga um campo à sua regra: máscara ao digitar, erro ao sair do campo, erro some ao corrigir
-function campo(inp, err, regra, mascara) {
-  const mostrar = msg => { err.textContent = msg; inp.setAttribute('aria-invalid', msg ? 'true' : 'false'); return !msg; };
-  inp.oninput = () => { if (mascara) inp.value = mascara(inp.value); if (err.textContent) mostrar(''); };
-  inp.onblur = () => { if (inp.value) mostrar(REGRAS[regra](inp.value)); };
-  return { validar: () => mostrar(REGRAS[regra](inp.value)), inp, mostrar };
-}
-
-function confirmarExclusao(nome) {
-  const d = $('dlgExcluir');
-  $('dlgTitulo').textContent = `Excluir ${nome}?`;
-  d.returnValue = ''; d.showModal(); // Esc fecha como Cancelar
-  return new Promise(ok => d.addEventListener('close', () => ok(d.returnValue === 'sim'), { once: true }));
-}
-
-function botao(txt, fn, cls = '') { const b = document.createElement('button'); b.type = 'button'; b.textContent = txt; b.className = cls; b.onclick = fn; return b; }
-
-// valida os três campos, mostra o erro do servidor no campo certo e devolve true se salvou
-async function salvarCampos(cs, enviar) {
-  const ruins = cs.filter(c => !c.validar());
-  if (ruins.length) { ruins[0].inp.focus(); return false; }
-  try { await enviar({ nome: cs[0].inp.value, cpf: cs[1].inp.value, celular: cs[2].inp.value }); return true; }
-  catch (e) { const alvo = /CPF/.test(e.message) ? cs[1] : /elular/.test(e.message) ? cs[2] : cs[0]; alvo.mostrar(e.message); alvo.inp.focus(); return false; }
+function opcoesEmpresa(sel, atual, vazio) {
+  sel.innerHTML = '';
+  sel.append(new Option(vazio, ''));
+  empresas.forEach(e => sel.append(new Option(e.nome, e.id)));
+  sel.value = atual || '';
 }
 
 // Foto no cadastro: o reconhecimento (face-api) só é baixado quando o admin escolhe uma foto.
@@ -208,11 +179,12 @@ $('nFoto').onchange = async () => {
   $('btnNovo').disabled = false;
 };
 
-const novo = [campo($('nNome'), $('eNome'), 'nome'), campo($('nCpf'), $('eCpf'), 'cpf', fmtCpf), campo($('nCel'), $('eCel'), 'cel', fmtCel)];
+const novo = [campo($('nNome'), $('eNome'), REGRAS.nome), campo($('nCpf'), $('eCpf'), REGRAS.cpf, fmtCpf), campo($('nCel'), $('eCel'), REGRAS.cel, fmtCel), campo($('nEmpresa'), $('eEmpresa'), REGRAS.empresa)];
 $('formNovo').onsubmit = async e => {
   e.preventDefault();
   $('btnNovo').disabled = true;
-  const ok = await salvarCampos(novo, async dados => {
+  const ok = await salvarCampos(novo, async () => {
+    const dados = { nome: $('nNome').value, cpf: $('nCpf').value, celular: $('nCel').value, empresa_id: $('nEmpresa').value };
     const a = await api('alunos', { method: 'POST', body: JSON.stringify(dados) });
     alunos.push(a); alunos.sort((x, y) => x.nome.localeCompare(y.nome));
     $('status').textContent = `${a.nome} cadastrado. Falta cadastrar o rosto.`;
@@ -222,14 +194,19 @@ $('formNovo').onsubmit = async e => {
       a.descritores = rostoNovo.descritores;
       $('status').textContent = `${a.nome} cadastrado com foto. Já pode ser reconhecido na chamada.`;
     } catch (e) { $('status').textContent = `${a.nome} cadastrado, mas a foto não foi salva (${e.message}). Cadastre o rosto depois.`; }
-  });
+  }, alvoErro(novo));
   $('btnNovo').disabled = false;
-  if (ok) { $('formNovo').reset(); limparFoto(); if ($('dFoto').dataset.txt) $('dFoto').textContent = $('dFoto').dataset.txt; $('busca').value = ''; render(); $('nNome').focus(); }
+  if (ok) {
+    const emp = $('nEmpresa').value; // próximo aluno costuma ser da mesma empresa
+    $('formNovo').reset(); $('nEmpresa').value = emp; limparFoto();
+    if ($('dFoto').dataset.txt) $('dFoto').textContent = $('dFoto').dataset.txt;
+    $('busca').value = ''; render(); $('nNome').focus();
+  }
 };
 
 function render() {
-  const termo = $('busca').value.trim().toLowerCase(), termoDig = dig(termo);
-  const lista = alunos.filter(a => a.nome.toLowerCase().includes(termo) || (termoDig && (a.cpf || '').includes(termoDig)));
+  const termo = $('busca').value.trim().toLowerCase(), termoDig = dig(termo), filtro = $('filtroEmpresa').value;
+  const lista = alunos.filter(a => (!filtro || a.empresa_id === filtro) && (a.nome.toLowerCase().includes(termo) || (termoDig && (a.cpf || '').includes(termoDig))));
   const sem = alunos.filter(a => !a.descritores).length;
   $('qtd').textContent = alunos.length + (sem ? ` · ${sem} sem rosto` : '');
   $('grade').innerHTML = '';
@@ -239,8 +216,8 @@ function render() {
     return;
   }
   if (!lista.length) {
-    $('grade').innerHTML = '<div class="vazio"><h3>Nenhum aluno encontrado</h3><p>Confira o nome ou o CPF, ou limpe a busca.</p><button type="button" id="limpar">Limpar busca</button></div>';
-    $('limpar').onclick = () => { $('busca').value = ''; render(); $('busca').focus(); };
+    $('grade').innerHTML = '<div class="vazio"><h3>Nenhum aluno encontrado</h3><p>Confira o nome, o CPF ou a empresa, ou limpe a busca.</p><button type="button" id="limpar">Limpar busca</button></div>';
+    $('limpar').onclick = () => { $('busca').value = ''; $('filtroEmpresa').value = ''; render(); $('busca').focus(); };
     return;
   }
   lista.forEach(a => {
@@ -257,17 +234,21 @@ function render() {
     if (editando === a.id) {
       // editar direto no cartão
       const form = document.createElement('form'); form.noValidate = true;
-      const cs = [['nome', 'Nome completo', a.nome, 'text'], ['cpf', 'CPF', fmtCpf(a.cpf || ''), 'text'], ['cel', 'Celular', fmtCel(a.celular || ''), 'tel']].map(([regra, rotulo, valor, tipo]) => {
-        const l = document.createElement('label'), inp = document.createElement('input'), err = document.createElement('p');
-        inp.type = tipo; inp.id = `${regra}-${a.id}`; inp.value = valor; inp.autocomplete = 'off'; if (regra === 'cpf') inp.inputMode = 'numeric';
+      const cs = [['nome', 'Nome completo', a.nome, 'text', null], ['cpf', 'CPF', fmtCpf(a.cpf || ''), 'text', fmtCpf], ['cel', 'Celular', fmtCel(a.celular || ''), 'tel', fmtCel], ['empresa', 'Empresa', a.empresa_id, 'select', null]].map(([regra, rotulo, valor, tipo, mascara]) => {
+        const l = document.createElement('label'), err = document.createElement('p');
+        const inp = document.createElement(tipo === 'select' ? 'select' : 'input');
+        if (tipo === 'select') opcoesEmpresa(inp, valor, 'Escolha a empresa'); else { inp.type = tipo; inp.value = valor; inp.autocomplete = 'off'; }
+        inp.id = `${regra}-${a.id}`; if (regra === 'cpf') inp.inputMode = 'numeric';
         l.htmlFor = inp.id; l.textContent = rotulo; err.className = 'erro-campo';
         form.append(l, inp, err);
-        return campo(inp, err, regra, regra === 'cpf' ? fmtCpf : regra === 'cel' ? fmtCel : null);
+        return campo(inp, err, REGRAS[regra], mascara);
       });
       const salvar = async () => {
-        if (await salvarCampos(cs, async dados => { Object.assign(a, await api('alunos/' + a.id, { method: 'PATCH', body: JSON.stringify(dados) })); })) {
-          editando = null; alunos.sort((x, y) => x.nome.localeCompare(y.nome)); render(); $('status').textContent = 'Dados alterados.';
-        }
+        const ok = await salvarCampos(cs, async () => {
+          const dados = { nome: cs[0].inp.value, cpf: cs[1].inp.value, celular: cs[2].inp.value, empresa_id: cs[3].inp.value };
+          Object.assign(a, await api('alunos/' + a.id, { method: 'PATCH', body: JSON.stringify(dados) }));
+        }, alvoErro(cs));
+        if (ok) { editando = null; alunos.sort((x, y) => x.nome.localeCompare(y.nome)); render(); $('status').textContent = 'Dados alterados.'; }
       };
       form.onsubmit = e => { e.preventDefault(); salvar(); };
       form.onkeydown = e => { if (e.key === 'Escape') { editando = null; render(); } };
@@ -279,13 +260,14 @@ function render() {
     }
     const nome = document.createElement('div'); nome.className = 'nome'; nome.textContent = a.nome;
     const info = document.createElement('div'); info.className = 'info';
-    info.innerHTML = '<div></div><div></div>';
-    info.children[0].textContent = a.cpf ? 'CPF ' + fmtCpf(a.cpf) : 'CPF não informado';
-    info.children[1].textContent = a.celular ? fmtCel(a.celular) : 'Celular não informado';
+    info.innerHTML = '<div></div><div></div><div></div>';
+    info.children[0].textContent = nomeEmpresa(a.empresa_id) || 'Empresa não informada';
+    info.children[1].textContent = a.cpf ? 'CPF ' + fmtCpf(a.cpf) : 'CPF não informado';
+    info.children[2].textContent = a.celular ? fmtCel(a.celular) : 'Celular não informado';
     acoes.append(
       botao('Editar', () => { editando = a.id; render(); }),
       botao('Excluir', async () => {
-        if (!await confirmarExclusao(a.nome)) return;
+        if (!await confirmar(`Excluir ${a.nome}?`, 'Os dados, o rosto e todas as presenças deste aluno serão apagados. Não dá para desfazer.', 'Excluir aluno')) return;
         try { await api('alunos/' + a.id, { method: 'DELETE' }); alunos = alunos.filter(x => x.id !== a.id); render(); $('status').textContent = `${a.nome} excluído.`; }
         catch (e) { $('status').textContent = 'Não excluiu: ' + e.message; }
       }, 'perigo'));
@@ -293,24 +275,15 @@ function render() {
   });
 }
 
-function carregar() {
-  const grade = $('grade');
-  grade.setAttribute('aria-busy', 'true');
-  const sk = setTimeout(() => { grade.innerHTML = '<div class="card sk"></div>'.repeat(6); }, 150); // só mostra se demorar
-  api('alunos')
-    .then(d => { alunos = d; render(); })
-    .catch(e => {
-      grade.innerHTML = '<div class="vazio"><h3>Não foi possível carregar os alunos</h3><p></p><button type="button" id="tentar">Tentar novamente</button></div>';
-      grade.querySelector('p').textContent = e.message;
-      $('tentar').onclick = carregar;
-    })
-    .finally(() => { clearTimeout(sk); grade.removeAttribute('aria-busy'); });
-}
-
 $('busca').oninput = render;
-$('sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); ondaIr('/login.html'); };
-api('eu').then(u => { $('quem').textContent = `${u.usuario} · ${u.papel}`; }).catch(() => {});
-carregar();
+$('filtroEmpresa').onchange = render;
+carregarEm($('grade'), () => Promise.all([api('alunos'), api('empresas')]), ([a, e]) => {
+  alunos = a; empresas = e;
+  opcoesEmpresa($('nEmpresa'), '', empresas.length ? 'Escolha a empresa' : 'Cadastre uma empresa primeiro');
+  empresas.forEach(x => $('filtroEmpresa').append(new Option(x.nome, x.id)));
+  if (!empresas.length) $('eEmpresa').innerHTML = 'Nenhuma empresa cadastrada. <a href="/empresas.html">Cadastrar empresa</a>';
+  render();
+}, '<div class="card sk"></div>'.repeat(6));
 </script>
 </body>
 </html>

@@ -12,13 +12,42 @@ function cpfValido(c) {
 }
 
 // Devolve { nome, cpf, celular } limpos, ou { erro } com a mensagem para o admin.
-function dadosAluno({ nome, cpf, celular } = {}) {
+function dadosAluno({ nome, cpf, celular, empresa_id } = {}) {
   nome = typeof nome === 'string' ? nome.trim().replace(/\s+/g, ' ') : '';
   cpf = soDigitos(cpf); celular = soDigitos(celular);
   if (!/\S+ \S+/.test(nome) || nome.length > 100) return { erro: 'Digite o nome completo (nome e sobrenome).' };
   if (!cpfValido(cpf)) return { erro: 'CPF inválido. Confira os 11 números.' };
   if (!/^[1-9]{2}9?\d{8}$/.test(celular)) return { erro: 'Celular inválido. Use DDD + número.' };
-  return { nome, cpf, celular };
+  if (!UUID.test(String(empresa_id))) return { erro: 'Escolha a empresa do aluno.' };
+  return { nome, cpf, celular, empresa_id };
 }
 
-module.exports = { cpfValido, dadosAluno };
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const texto = v => typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '';
+
+function cnpjValido(c) {
+  if (!/^\d{14}$/.test(c) || /^(\d)\1{13}$/.test(c)) return false;
+  const dv = n => { let s = 0, p = n - 7; for (let i = 0; i < n; i++) { s += Number(c[i]) * p--; if (p < 2) p = 9; } const r = s % 11; return r < 2 ? 0 : 11 - r; };
+  return dv(12) === Number(c[12]) && dv(13) === Number(c[13]);
+}
+
+// Empresa: nome obrigatório; CNPJ e responsável opcionais.
+function dadosEmpresa({ nome, cnpj, responsavel } = {}) {
+  nome = texto(nome); responsavel = texto(responsavel); cnpj = soDigitos(cnpj);
+  if (nome.length < 2 || nome.length > 100) return { erro: 'Digite o nome da empresa.' };
+  if (cnpj && !cnpjValido(cnpj)) return { erro: 'CNPJ inválido. Confira os 14 números.' };
+  if (responsavel.length > 100) return { erro: 'Nome do responsável muito longo.' };
+  return { nome, cnpj: cnpj || null, responsavel: responsavel || null };
+}
+
+// Aula: nome, empresa, dias da semana (0 = domingo ... 6 = sábado) e horário.
+function dadosAula({ nome, empresa_id, dias, hora, ativa = true } = {}) {
+  nome = texto(nome);
+  if (nome.length < 2 || nome.length > 60) return { erro: 'Digite o nome da aula.' };
+  if (!UUID.test(String(empresa_id))) return { erro: 'Escolha a empresa da aula.' };
+  if (!Array.isArray(dias) || !dias.length || !dias.every(d => Number.isInteger(d) && d >= 0 && d <= 6)) return { erro: 'Escolha pelo menos um dia da semana.' };
+  if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(hora))) return { erro: 'Horário inválido. Use HH:MM.' };
+  return { nome, empresa_id, dias: [...new Set(dias)].sort(), hora, ativa: ativa !== false };
+}
+
+module.exports = { cpfValido, dadosAluno, cnpjValido, dadosEmpresa, dadosAula, UUID };

@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aulas — Presença Facial</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0e2142">
+<link rel="icon" href="/img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/estilo.css">
+<script src="onda.js"></script>
+<script src="pwa.js" defer></script>
+<style>
+  main { width: 100%; max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .novo { margin-bottom: 20px; }
+  .novo h2 { font-size: 16px; margin-bottom: 12px; }
+  .campos { display: grid; gap: 12px; grid-template-columns: 1fr; }
+  .cabeca { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .cabeca h1 { font-size: 20px; margin-right: auto; }
+  #status { font-size: 14px; color: var(--muted); min-height: 1.5em; margin: 0 0 8px; }
+  .lista { display: grid; gap: 12px; }
+  .item { background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .item .txt { flex: 1 1 240px; min-width: 0; }
+  .item .titulo { font-weight: 600; overflow-wrap: anywhere; }
+  .item .acoes { display: flex; gap: 6px; }
+  .item form { flex: 1 1 100%; display: grid; gap: 4px; }
+  .item .sk, .item.sk { height: 64px; border: 0; }
+  @media (min-width: 760px) { .campos { grid-template-columns: 2fr 2fr 1fr; align-items: start; } .campos .dias-campo, .campos .enviar { grid-column: 1 / -1; } }
+  fieldset.dias { border: 0; padding: 0; margin: 0; }
+  fieldset.dias legend { font-size: 14px; font-weight: 500; margin-bottom: 6px; padding: 0; }
+  .dias .opcoes { display: flex; gap: 6px; flex-wrap: wrap; }
+  .dias label { margin: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 8px; background: var(--superficie); cursor: pointer; font-weight: 500; }
+  .dias input { width: 18px; height: 18px; accent-color: var(--destaque); }
+  .dias label:has(input:checked) { border-color: var(--destaque); background: #e8f3fa; }
+  .item.encerrada { opacity: .7; }
+  .cabeca select { width: auto; min-width: 200px; }
+</style>
+</head>
+<body>
+<script>ondaRevelar()</script>
+<header class="topo">
+  <a href="/" class="marca"><img src="/img/marca.png" alt="" width="36" height="36"><span>Presença Facial</span></a>
+  <span id="quem"></span>
+  <nav aria-label="Principal"><a href="/">Chamada</a><a href="/alunos.html">Alunos</a><a href="/aulas.html" aria-current="page">Aulas</a><a href="/empresas.html">Empresas</a><a href="/relatorio.html">Relatório</a></nav>
+  <button id="sair">Sair</button>
+</header>
+<main>
+  <section class="painel novo">
+    <h2>Nova aula</h2>
+    <form id="formNovo" class="campos" novalidate>
+      <div><label for="nNome">Nome da aula</label><input type="text" id="nNome" autocomplete="off" placeholder="Ex.: Funcional" aria-describedby="eNome"><p class="erro-campo" id="eNome"></p></div>
+      <div><label for="nEmpresa">Empresa</label><select id="nEmpresa" aria-describedby="eEmpresa"></select><p class="erro-campo" id="eEmpresa"></p></div>
+      <div><label for="nHora">Horário</label><input type="time" id="nHora" aria-describedby="eHora"><p class="erro-campo" id="eHora"></p></div>
+      <div class="dias-campo" id="nDias"></div>
+      <div class="enviar"><button class="primario" id="btnNovo">Cadastrar aula</button></div>
+    </form>
+    <p class="muted">Na chamada você escolhe a aula; a frequência do relatório conta as aulas da empresa que tiveram chamada no mês.</p>
+  </section>
+  <div class="cabeca">
+    <h1>Aulas (<span id="qtd">…</span>)</h1>
+    <label for="filtroEmpresa" class="sr">Filtrar por empresa</label>
+    <select id="filtroEmpresa"><option value="">Todas as empresas</option></select>
+  </div>
+  <p id="status" role="status"></p>
+  <div class="lista" id="lista" aria-busy="true"></div>
+</main>
+<footer class="assinatura"><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a><span class="versao">v__VERSAO__</span></footer>
+<script src="comum.js"></script>
+<script>
+let aulas = [], empresas = [], editando = null;
+const nomeEmpresa = id => (empresas.find(e => e.id === id) || {}).nome || 'Empresa removida';
+const REGRAS = {
+  nome: v => v.trim().length >= 2 ? '' : 'Digite o nome da aula.',
+  empresa: v => v ? '' : 'Escolha a empresa da aula.',
+  hora: v => /^\d{2}:\d{2}$/.test(v) ? '' : 'Escolha o horário.',
+};
+function opcoesEmpresa(sel, atual) {
+  sel.innerHTML = ''; sel.append(new Option(empresas.length ? 'Escolha a empresa' : 'Cadastre uma empresa primeiro', ''));
+  empresas.forEach(e => sel.append(new Option(e.nome, e.id))); sel.value = atual || '';
+}
+// dias da semana como caixas de marcar; devolve um "campo" com validar/mostrar como os outros
+function campoDias(caixa, marcados, id) {
+  caixa.innerHTML = `<fieldset class="dias" aria-describedby="e${id}"><legend>Dias da semana</legend><div class="opcoes"></div></fieldset><p class="erro-campo" id="e${id}"></p>`;
+  const op = caixa.querySelector('.opcoes'), err = caixa.querySelector('.erro-campo');
+  [1, 2, 3, 4, 5, 6, 0].forEach(d => { const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" value="${d}"> ${DIAS[d]}`; l.firstChild.checked = marcados.includes(d); op.append(l); });
+  const valor = () => [...op.querySelectorAll('input:checked')].map(i => +i.value);
+  const mostrar = msg => { err.textContent = msg; return !msg; };
+  op.onchange = () => mostrar('');
+  return { inp: op.querySelector('input'), valor, mostrar, validar: () => mostrar(valor().length ? '' : 'Escolha pelo menos um dia da semana.') };
+}
+const alvoErro = cs => msg => /dia/.test(msg) ? cs[3] : /mpresa/.test(msg) ? cs[1] : /orário/.test(msg) ? cs[2] : cs[0];
+const corpo = (cs, ativa) => JSON.stringify({ nome: cs[0].inp.value, empresa_id: cs[1].inp.value, hora: cs[2].inp.value, dias: cs[3].valor(), ativa });
+
+let novo;
+$('formNovo').onsubmit = async e => {
+  e.preventDefault(); $('btnNovo').disabled = true;
+  const ok = await salvarCampos(novo, async () => {
+    const a = await api('aulas', { method: 'POST', body: corpo(novo, true) });
+    aulas.push(a); ordenar(); $('status').textContent = `Aula ${a.nome} cadastrada.`;
+  }, alvoErro(novo));
+  $('btnNovo').disabled = false;
+  if (ok) { const emp = $('nEmpresa').value, dias = novo[3].valor(); $('formNovo').reset(); $('nEmpresa').value = emp; novo[3] = campoDias($('nDias'), dias, 'Dias'); render(); $('nNome').focus(); } // mantém empresa e dias para a próxima aula
+};
+const ordenar = () => aulas.sort((x, y) => (y.ativa - x.ativa) || x.hora.localeCompare(y.hora) || x.nome.localeCompare(y.nome));
+
+function render() {
+  const filtro = $('filtroEmpresa').value, lista = $('lista');
+  const visiveis = aulas.filter(a => !filtro || a.empresa_id === filtro);
+  $('qtd').textContent = aulas.filter(a => a.ativa).length + ' ativas';
+  lista.innerHTML = '';
+  if (!aulas.length || !visiveis.length) {
+    lista.innerHTML = !aulas.length
+      ? '<div class="vazio"><h3>Nenhuma aula cadastrada</h3><p>Cadastre as aulas de cada empresa (nome, dias e horário) no formulário acima.</p><button type="button" id="irNovo">Cadastrar aula</button></div>'
+      : '<div class="vazio"><h3>Nenhuma aula desta empresa</h3><p>Escolha outra empresa ou cadastre uma aula para ela.</p><button type="button" id="irNovo">Ver todas</button></div>';
+    $('irNovo').onclick = () => { if (aulas.length) { $('filtroEmpresa').value = ''; render(); } else $('nNome').focus(); };
+    return;
+  }
+  visiveis.forEach(a => {
+    const item = document.createElement('div'); item.className = 'item' + (a.ativa ? '' : ' encerrada');
+    const acoes = document.createElement('div'); acoes.className = 'acoes';
+    if (editando === a.id) {
+      const form = document.createElement('form'); form.noValidate = true;
+      const cs = [['nome', 'Nome da aula', 'text', a.nome], ['empresa', 'Empresa', 'select', a.empresa_id], ['hora', 'Horário', 'time', a.hora]].map(([regra, rotulo, tipo, valor]) => {
+        const l = document.createElement('label'), err = document.createElement('p'), inp = document.createElement(tipo === 'select' ? 'select' : 'input');
+        if (tipo === 'select') opcoesEmpresa(inp, valor); else { inp.type = tipo; inp.value = valor; inp.autocomplete = 'off'; }
+        inp.id = `${regra}-${a.id}`; l.htmlFor = inp.id; l.textContent = rotulo; err.className = 'erro-campo';
+        form.append(l, inp, err); return campo(inp, err, REGRAS[regra]);
+      });
+      const caixa = document.createElement('div'); form.append(caixa); cs.push(campoDias(caixa, a.dias, 'd' + a.id.slice(0, 8)));
+      const salvar = async () => {
+        const ok = await salvarCampos(cs, async () => { Object.assign(a, await api('aulas/' + a.id, { method: 'PATCH', body: corpo(cs, a.ativa) })); }, alvoErro(cs));
+        if (ok) { editando = null; ordenar(); render(); $('status').textContent = 'Aula alterada.'; }
+      };
+      form.onsubmit = e => { e.preventDefault(); salvar(); };
+      form.onkeydown = e => { if (e.key === 'Escape') { editando = null; render(); } };
+      const enviar = document.createElement('button'); enviar.hidden = true; form.append(enviar);
+      acoes.append(botao('Cancelar', () => { editando = null; render(); }), botao('Salvar', salvar, 'primario'));
+      item.append(form, acoes); lista.append(item); cs[0].inp.focus();
+      return;
+    }
+    const txt = document.createElement('div'); txt.className = 'txt';
+    txt.innerHTML = '<div class="titulo"></div><div class="muted"></div>';
+    txt.children[0].textContent = `${a.hora} · ${a.nome}` + (a.ativa ? '' : ' (encerrada)');
+    txt.children[1].textContent = `${nomeEmpresa(a.empresa_id)} · ${[1, 2, 3, 4, 5, 6, 0].filter(d => a.dias.includes(d)).map(d => DIAS[d]).join(', ')}`;
+    const alternar = async () => {
+      try { Object.assign(a, await api('aulas/' + a.id, { method: 'PATCH', body: JSON.stringify({ ...a, ativa: !a.ativa }) })); ordenar(); render(); $('status').textContent = a.ativa ? 'Aula reativada.' : 'Aula encerrada: não aparece mais na chamada.'; }
+      catch (e) { $('status').textContent = 'Não alterou: ' + e.message; }
+    };
+    acoes.append(botao('Editar', () => { editando = a.id; render(); }), botao(a.ativa ? 'Encerrar' : 'Reativar', alternar), botao('Excluir', async () => {
+      if (!await confirmar(`Excluir a aula ${a.nome} (${a.hora})?`, 'A aula será apagada. Aula com presenças registradas não pode ser excluída: use Encerrar.', 'Excluir aula')) return;
+      try { await api('aulas/' + a.id, { method: 'DELETE' }); aulas = aulas.filter(x => x.id !== a.id); render(); $('status').textContent = 'Aula excluída.'; }
+      catch (e) { $('status').textContent = 'Não excluiu: ' + e.message; }
+    }, 'perigo'));
+    item.append(txt, acoes); lista.append(item);
+  });
+}
+
+$('filtroEmpresa').onchange = render;
+carregarEm($('lista'), () => Promise.all([api('aulas'), api('empresas')]), ([a, e]) => {
+  aulas = a; empresas = e; ordenar();
+  opcoesEmpresa($('nEmpresa'));
+  empresas.forEach(x => $('filtroEmpresa').append(new Option(x.nome, x.id)));
+  if (!empresas.length) $('eEmpresa').innerHTML = 'Nenhuma empresa cadastrada. <a href="/empresas.html">Cadastrar empresa</a>';
+  novo = [campo($('nNome'), $('eNome'), REGRAS.nome), campo($('nEmpresa'), $('eEmpresa'), REGRAS.empresa), campo($('nHora'), $('eHora'), REGRAS.hora), campoDias($('nDias'), [1, 3, 5], 'Dias')];
+  render();
+}, '<div class="item sk"></div>'.repeat(3));
+</script>
+</body>
+</html>

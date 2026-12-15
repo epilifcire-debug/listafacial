@@ -8,7 +8,10 @@ Lista de presença por reconhecimento facial. O reconhecimento roda no navegador
 - **Atualização:** a cada publicação, suba a `version` do `package.json` (correção → último número, função nova → do meio, mudança grande → primeiro). Ela aparece abaixo do "by: efcsys" em todas as telas e troca o cache do app; quem estiver com o app aberto vê "Nova versão disponível" e escolhe quando atualizar.
 - **Alunos:** o admin cadastra cada aluno com nome completo, CPF (validado, sem repetir) e celular. O aluno não tem conta nem acesso ao app. Tela com foto, dados, busca por nome ou CPF, editar e excluir.
 - **Rosto:** pode entrar já no cadastro (foto tirada ou escolhida no celular, opcional) ou depois, pela câmera na tela de chamada (escolhe o aluno + 3 capturas, mais preciso). Aluno sem rosto não é reconhecido na chamada.
-- **Chamada:** câmera ligada, reconhece e registra presença (1 vez por dia por aluno).
+- **Empresas:** tela de cadastro (nome, CNPJ e responsável opcionais). Todo aluno é ligado a uma empresa.
+- **Aulas:** tela de cadastro com nome, empresa, dias da semana e horário; aula pode ser encerrada (sai da chamada, mantém o histórico).
+- **Chamada:** escolhe a aula (o app já sugere a de hoje mais perto do horário), liga a câmera, reconhece e registra a presença (1 vez por aluno, por dia, por aula).
+- **Relatório mensal:** por empresa e mês, mostra presenças, faltas e frequência de cada aluno, com as aulas realizadas. Imprimir/salvar PDF ou baixar CSV para entregar à empresa. Frequência = presenças ÷ aulas da empresa que tiveram chamada no mês.
 - **Exportação:** CSV do dia / completo.
 - **Dados:** alunos (nome, CPF, celular, foto pequena, dados do rosto) e presenças ficam no Postgres, schema `presenca` (tabelas criadas sozinhas ao iniciar).
 

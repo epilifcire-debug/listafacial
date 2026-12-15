@@ -1,5 +1,6 @@
 const test = require('node:test'), assert = require('node:assert');
-const { cpfValido, dadosAluno } = require('./validar');
+const { cpfValido, dadosAluno, cnpjValido, dadosEmpresa, dadosAula } = require('./validar');
+const E = '6f1c2a3b-4d5e-4f60-8a9b-0c1d2e3f4a5b';
 
 test('CPF', () => {
   assert.ok(cpfValido('52998224725'));
@@ -9,10 +10,30 @@ test('CPF', () => {
 });
 
 test('dados do aluno', () => {
-  assert.deepStrictEqual(dadosAluno({ nome: '  Ana   Souza ', cpf: '529.982.247-25', celular: '(11) 98765-4321' }),
-    { nome: 'Ana Souza', cpf: '52998224725', celular: '11987654321' });
+  assert.deepStrictEqual(dadosAluno({ nome: '  Ana   Souza ', cpf: '529.982.247-25', celular: '(11) 98765-4321', empresa_id: E }),
+    { nome: 'Ana Souza', cpf: '52998224725', celular: '11987654321', empresa_id: E });
+  assert.ok(dadosAluno({ nome: 'Ana Souza', cpf: '52998224725', celular: '11987654321' }).erro);  // sem empresa
   assert.ok(dadosAluno({ nome: 'Ana', cpf: '52998224725', celular: '11987654321' }).erro);        // sem sobrenome
   assert.ok(dadosAluno({ nome: 'Ana Souza', cpf: '52998224725', celular: '987654321' }).erro);    // sem DDD
-  assert.ok(!dadosAluno({ nome: 'Ana Souza', cpf: '52998224725', celular: '1134567890' }).erro);  // fixo com DDD
+  assert.ok(!dadosAluno({ nome: 'Ana Souza', cpf: '52998224725', celular: '1134567890', empresa_id: E }).erro);  // fixo com DDD
   assert.ok(dadosAluno({}).erro);
+});
+
+test('CNPJ e empresa', () => {
+  assert.ok(cnpjValido('11222333000181'));
+  assert.ok(!cnpjValido('11222333000182'));
+  assert.ok(!cnpjValido('00000000000000'));
+  assert.deepStrictEqual(dadosEmpresa({ nome: ' Acme  Ltda ', cnpj: '11.222.333/0001-81', responsavel: '' }), { nome: 'Acme Ltda', cnpj: '11222333000181', responsavel: null });
+  assert.deepStrictEqual(dadosEmpresa({ nome: 'Acme' }), { nome: 'Acme', cnpj: null, responsavel: null });
+  assert.ok(dadosEmpresa({ nome: 'Acme', cnpj: '123' }).erro);
+  assert.ok(dadosEmpresa({ nome: '' }).erro);
+});
+
+test('aula', () => {
+  assert.deepStrictEqual(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [3, 1, 1], hora: '07:30' }), { nome: 'Funcional', empresa_id: E, dias: [1, 3], hora: '07:30', ativa: true });
+  assert.ok(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [], hora: '07:30' }).erro);
+  assert.ok(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [7], hora: '07:30' }).erro);
+  assert.ok(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [1], hora: '24:00' }).erro);
+  assert.ok(dadosAula({ nome: 'Funcional', empresa_id: 'x', dias: [1], hora: '07:00' }).erro);
+  assert.strictEqual(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [1], hora: '07:00', ativa: false }).ativa, false);
 });

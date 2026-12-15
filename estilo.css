@@ -20,10 +20,20 @@ a { color: var(--destaque); }
 .topo nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 500; }
 .topo nav a[aria-current="page"] { color: var(--texto); background: var(--fundo); box-shadow: inset 0 -2px 0 var(--destaque); }
 #quem { font-size: 14px; color: var(--muted); }
+@media (max-width: 760px) {
+  .topo { padding-bottom: 0; }
+  .topo nav { order: 3; width: calc(100% + 32px); overflow-x: auto; margin: 0 -16px; padding: 0 4px; scrollbar-width: none; gap: 0; }
+  .topo nav a { flex: none; padding: 0 7px; font-size: 15px; }
+}
 @media (max-width: 600px) {
   .marca span { display: none; }
   #quem { display: none; }
 }
+/* Tabelas (relatório) */
+.tabela { width: 100%; border-collapse: collapse; font-size: 15px; }
+.tabela th, .tabela td { text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--borda); }
+.tabela th { font-weight: 600; color: var(--muted); font-size: 13px; }
+.tabela td.num, .tabela th.num { text-align: right; font-variant-numeric: tabular-nums; }
 
 /* Botões */
 button { font: inherit; font-weight: 500; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto); cursor: pointer; transition: opacity 150ms ease-out, transform 150ms ease-out; }
@@ -37,7 +47,7 @@ button:disabled { opacity: .55; cursor: default; }
 
 /* Campos */
 label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
-input[type=text], input[type=search], input[type=date], input[type=password], input[type=tel], select { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 8px; background: #f8fbfd; color: var(--texto); width: 100%; }
+input[type=text], input[type=search], input[type=date], input[type=time], input[type=month], input[type=password], input[type=tel], select { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 8px; background: #f8fbfd; color: var(--texto); width: 100%; }
 input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--erro); }
 .erro-campo { color: var(--erro); font-size: 14px; margin: 6px 0 0; min-height: 0; }
 .erro-campo:empty { display: none; }
