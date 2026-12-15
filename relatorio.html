@@ -31,6 +31,8 @@
   .item .sk, .item.sk { height: 64px; border: 0; }
   .filtros { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
   .filtros > div { flex: 1 1 200px; }
+  #mesAno { flex: 0 0 96px; }
+  .filtros > div:first-child { flex-basis: 300px; }
   .resumo { display: flex; gap: 24px; flex-wrap: wrap; margin: 4px 0 16px; }
   .resumo b { display: block; font-family: var(--titulo); font-weight: 600; font-size: 28px; line-height: 1.1; }
   .doc-cabeca { display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
@@ -59,7 +61,9 @@
 </header>
 <main>
   <div class="filtros">
-    <div><label for="mes">Mês</label><input type="month" id="mes"></div>
+    <div><label for="mesNome">Mês</label>
+      <div class="passo"><button type="button" id="mesAnt" aria-label="Mês anterior">‹</button><select id="mesNome"></select><select id="mesAno" aria-label="Ano"></select><button type="button" id="mesProx" aria-label="Próximo mês">›</button></div>
+      <input type="hidden" id="mes"></div>
     <div><label for="empresa">Empresa</label><select id="empresa"></select></div>
     <div><label for="turma">Turma</label><select id="turma"></select></div>
     <div class="acoes-rel" style="flex:0 0 auto;display:flex;gap:8px;flex-wrap:wrap">
@@ -84,6 +88,19 @@ const hojeSP = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_P
 const [ano, mesAtual, dia] = hojeSP.split('-').map(Number);
 const anterior = mesAtual === 1 ? `${ano - 1}-12` : `${ano}-${String(mesAtual - 1).padStart(2, '0')}`;
 $('mes').value = dia <= 5 ? anterior : hojeSP.slice(0, 7);
+
+// mês com setas e listas (o seletor nativo de mês é travado e não existe em todo navegador)
+MESES.forEach((m, i) => $('mesNome').append(new Option(m[0].toUpperCase() + m.slice(1), String(i + 1).padStart(2, '0'))));
+function mostrarMes() {
+  const [a, m] = $('mes').value.split('-').map(Number), anos = $('mesAno');
+  anos.innerHTML = ''; for (let y = Math.min(2025, a); y <= Math.max(ano + 1, a); y++) anos.append(new Option(y, y));
+  anos.value = a; $('mesNome').value = String(m).padStart(2, '0');
+}
+function irMes(v) { $('mes').value = v; mostrarMes(); gerar(); }
+const somarMes = n => { const [a, m] = $('mes').value.split('-').map(Number), t = a * 12 + m - 1 + n; return `${Math.floor(t / 12)}-${String(t % 12 + 1).padStart(2, '0')}`; };
+$('mesAnt').onclick = () => irMes(somarMes(-1)); $('mesProx').onclick = () => irMes(somarMes(1));
+$('mesNome').onchange = $('mesAno').onchange = () => irMes(`${$('mesAno').value}-${$('mesNome').value}`);
+mostrarMes();
 
 function vazio(titulo, texto, acao) {
   $('relatorio').innerHTML = `<div class="vazio"><h3>${esc(titulo)}</h3><p>${esc(texto)}</p>${acao || ''}</div>`;
@@ -138,7 +155,7 @@ $('btnCsv').onclick = () => {
   const slug = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').toLowerCase();
   a.download = `frequencia-${slug(dados.empresa.nome)}${dados.turma ? '-' + slug(dados.turma) : ''}-${dados.mes}.csv`; a.click(); URL.revokeObjectURL(a.href);
 };
-$('mes').onchange = $('turma').onchange = gerar;
+$('turma').onchange = gerar;
 $('empresa').onchange = () => { opcoesTurma(turmas, $('turma'), $('empresa').value, '', 'Todas as turmas'); gerar(); };
 
 Promise.all([api('empresas'), api('turmas')]).then(([es, ts]) => {

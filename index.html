@@ -15,9 +15,9 @@
 <script src="onda.js?v=__VERSAO__"></script>
 <script src="pwa.js?v=__VERSAO__" defer></script>
 <style>
-  main { width: 100%; max-width: 1040px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: 1fr; align-items: start; }
-  @media (min-width: 840px) { main { grid-template-columns: 1.3fr 1fr; } }
-  .coluna { display: grid; gap: 16px; align-content: start; min-width: 0; }
+  main { width: 100%; max-width: 1040px; margin: 0 auto; padding: 16px; display: grid; gap: 16px; grid-template-columns: minmax(0, 1fr); align-items: start; }
+  @media (min-width: 840px) { main { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); } }
+  .coluna { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; min-width: 0; }
   .painel h2 { font-size: 16px; margin-bottom: 12px; }
   .cam { background: var(--texto); border-radius: 12px; overflow: hidden; aspect-ratio: 4/3; }
   video { width: 100%; height: 100%; object-fit: cover; display: block; }
@@ -31,7 +31,7 @@
   #listaPresenca li { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--borda); }
   #listaPresenca li time { color: var(--muted); font-variant-numeric: tabular-nums; }
   #listaPresenca li .muted { margin-left: auto; text-align: right; }
-  select.aula { width: auto; flex: 1 1 220px; }
+  select.aula { width: auto; flex: 1 1 220px; min-width: 0; max-width: 100%; }
   #listaPresenca .sk { height: 20px; margin: 12px 0; border: 0; }
   .numero { font-family: var(--titulo); font-weight: 600; font-size: 32px; line-height: 1; }
 </style>
@@ -72,7 +72,7 @@
       <div class="cabeca">
         <h2>Presenças</h2>
         <label for="dia" class="sr">Dia</label>
-        <input type="date" id="dia">
+        <div class="passo"><button type="button" id="diaAnt" aria-label="Dia anterior">‹</button><input type="date" id="dia"><button type="button" id="diaProx" aria-label="Próximo dia">›</button><button type="button" id="diaHoje">Hoje</button></div>
       </div>
       <ul id="listaPresenca" aria-live="polite"></ul>
       <p class="muted" id="totalPresenca"></p>
@@ -261,6 +261,10 @@ $('btnChamada').onclick = () => {
   loopChamada();
 };
 $('dia').onchange = () => carregarPresencas().catch(() => {});
+// setas mudam um dia; o campo de data continua para pular direto
+const irDia = n => { const d = new Date($('dia').value + 'T12:00'); d.setDate(d.getDate() + n); $('dia').value = d.toLocaleDateString('sv-SE'); $('dia').onchange(); };
+$('diaAnt').onclick = () => irDia(-1); $('diaProx').onclick = () => irDia(1);
+$('diaHoje').onclick = () => { $('dia').value = hoje(); $('dia').onchange(); };
 $('btnCsv').onclick = () => baixar(`presenca-${$('dia').value}.csv`, csv(presencasDia), 'text/csv');
 $('btnCsvTudo').onclick = async () => baixar('presenca-completa.csv', csv(await api('presencas')), 'text/csv');
 

@@ -90,3 +90,9 @@ dialog.confirmar .acoes { display: flex; gap: 8px; justify-content: flex-end; fl
   * { transition: none !important; }
   .sk::after { animation: none; display: none; }
 }
+
+/* data/mês com setas: ‹ campo › */
+.passo { display: flex; gap: 6px; align-items: center; }
+.passo > button { flex: 0 0 auto; min-width: 44px; min-height: 44px; padding: 0 10px; font-size: 18px; }
+.passo > button[id$=Hoje] { font-size: 15px; }
+.passo select, .passo input { flex: 1 1 0; min-width: 0; }
