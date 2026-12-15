@@ -42,15 +42,17 @@ function dadosEmpresa({ nome, cnpj, responsavel } = {}) {
   return { nome, cnpj: cnpj || null, responsavel: responsavel || null };
 }
 
-// Aula: nome, empresa, dias da semana (0 = domingo ... 6 = sábado) e horário.
-function dadosAula({ nome, empresa_id, turma_id = null, dias, hora, ativa = true } = {}) {
+// Aula: nome, empresa, dias da semana (0 = domingo ... 6 = sábado) e período (início e fim; fim vazio só em aula antiga).
+function dadosAula({ nome, empresa_id, turma_id = null, dias, hora, hora_fim = null, ativa = true } = {}) {
   nome = texto(nome);
   if (nome.length < 2 || nome.length > 60) return { erro: 'Digite o nome da aula.' };
   if (!UUID.test(String(empresa_id))) return { erro: 'Escolha a empresa da aula.' };
   if (!Array.isArray(dias) || !dias.length || !dias.every(d => Number.isInteger(d) && d >= 0 && d <= 6)) return { erro: 'Escolha pelo menos um dia da semana.' };
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(hora))) return { erro: 'Horário inválido. Use HH:MM.' };
+  if (hora_fim && !/^([01]\d|2[0-3]):[0-5]\d$/.test(String(hora_fim))) return { erro: 'Horário de fim inválido. Use HH:MM.' };
+  if (hora_fim && hora_fim <= hora) return { erro: 'O horário de fim deve ser depois do início.' };
   if (!turmaOk(turma_id)) return { erro: 'Turma inválida.' };
-  return { nome, empresa_id, turma_id: turma_id || null, dias: [...new Set(dias)].sort(), hora, ativa: ativa !== false };
+  return { nome, empresa_id, turma_id: turma_id || null, dias: [...new Set(dias)].sort(), hora, hora_fim: hora_fim || null, ativa: ativa !== false };
 }
 
 // Turma: nome e empresa (a empresa não muda depois de criada).

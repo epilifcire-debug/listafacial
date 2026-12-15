@@ -55,7 +55,8 @@
       <div><label for="nNome">Nome da aula</label><input type="text" id="nNome" autocomplete="off" placeholder="Ex.: Funcional" aria-describedby="eNome"><p class="erro-campo" id="eNome"></p></div>
       <div><label for="nEmpresa">Empresa</label><select id="nEmpresa" aria-describedby="eEmpresa"></select><p class="erro-campo" id="eEmpresa"></p></div>
       <div><label for="nTurma">Turma (opcional)</label><select id="nTurma" aria-describedby="eTurma"></select><p class="erro-campo" id="eTurma"></p></div>
-      <div><label for="nHora">Horário</label><input type="time" id="nHora" aria-describedby="eHora"><p class="erro-campo" id="eHora"></p></div>
+      <div><label for="nHora">Início</label><input type="time" id="nHora" aria-describedby="eHora"><p class="erro-campo" id="eHora"></p></div>
+      <div><label for="nFim">Fim</label><input type="time" id="nFim" aria-describedby="eFim"><p class="erro-campo" id="eFim"></p></div>
       <div class="dias-campo" id="nDias"></div>
       <div class="enviar"><button class="primario" id="btnNovo">Cadastrar aula</button></div>
     </form>
@@ -78,9 +79,11 @@ const nomeTurma = id => (turmas.find(t => t.id === id) || {}).nome;
 const REGRAS = {
   nome: v => v.trim().length >= 2 ? '' : 'Digite o nome da aula.',
   empresa: v => v ? '' : 'Escolha a empresa da aula.',
-  hora: v => /^\d{2}:\d{2}$/.test(v) ? '' : 'Escolha o horário.',
+  hora: v => /^\d{2}:\d{2}$/.test(v) ? '' : 'Escolha o horário de início.',
   turma: () => '',
 };
+// fim depende do início do mesmo formulário
+const regraFim = ini => v => !/^\d{2}:\d{2}$/.test(v) ? 'Escolha o horário de fim.' : v <= ini.value ? 'O fim deve ser depois do início.' : '';
 function opcoesEmpresa(sel, atual) {
   sel.innerHTML = ''; sel.append(new Option(empresas.length ? 'Escolha a empresa' : 'Cadastre uma empresa primeiro', ''));
   empresas.forEach(e => sel.append(new Option(e.nome, e.id))); sel.value = atual || '';
@@ -95,8 +98,8 @@ function campoDias(caixa, marcados, id) {
   op.onchange = () => mostrar('');
   return { inp: op.querySelector('input'), valor, mostrar, validar: () => mostrar(valor().length ? '' : 'Escolha pelo menos um dia da semana.') };
 }
-const alvoErro = cs => msg => /urma/.test(msg) ? cs[4] : /dia/.test(msg) ? cs[3] : /mpresa/.test(msg) ? cs[1] : /orário/.test(msg) ? cs[2] : cs[0];
-const corpo = (cs, ativa) => JSON.stringify({ nome: cs[0].inp.value, empresa_id: cs[1].inp.value, hora: cs[2].inp.value, dias: cs[3].valor(), turma_id: cs[4].inp.value || null, ativa });
+const alvoErro = cs => msg => /fim/.test(msg) ? cs[5] : /urma/.test(msg) ? cs[4] : /dia/.test(msg) ? cs[3] : /mpresa/.test(msg) ? cs[1] : /orário/.test(msg) ? cs[2] : cs[0];
+const corpo = (cs, ativa) => JSON.stringify({ nome: cs[0].inp.value, empresa_id: cs[1].inp.value, hora: cs[2].inp.value, hora_fim: cs[5].inp.value, dias: cs[3].valor(), turma_id: cs[4].inp.value || null, ativa });
 
 let novo;
 $('formNovo').onsubmit = async e => {
@@ -117,7 +120,7 @@ function render() {
   lista.innerHTML = '';
   if (!aulas.length || !visiveis.length) {
     lista.innerHTML = !aulas.length
-      ? '<div class="vazio"><h3>Nenhuma aula cadastrada</h3><p>Cadastre as aulas de cada empresa (nome, dias e horário) no formulário acima.</p><button type="button" id="irNovo">Cadastrar aula</button></div>'
+      ? '<div class="vazio"><h3>Nenhuma aula cadastrada</h3><p>Cadastre as aulas de cada empresa (nome, dias e período) no formulário acima.</p><button type="button" id="irNovo">Cadastrar aula</button></div>'
       : '<div class="vazio"><h3>Nenhuma aula desta empresa</h3><p>Escolha outra empresa ou cadastre uma aula para ela.</p><button type="button" id="irNovo">Ver todas</button></div>';
     $('irNovo').onclick = () => { if (aulas.length) { $('filtroEmpresa').value = ''; render(); } else $('nNome').focus(); };
     return;
@@ -127,7 +130,7 @@ function render() {
     const acoes = document.createElement('div'); acoes.className = 'acoes';
     if (editando === a.id) {
       const form = document.createElement('form'); form.noValidate = true;
-      const cs = [['nome', 'Nome da aula', 'text', a.nome], ['empresa', 'Empresa', 'select', a.empresa_id], ['hora', 'Horário', 'time', a.hora]].map(([regra, rotulo, tipo, valor]) => {
+      const cs = [['nome', 'Nome da aula', 'text', a.nome], ['empresa', 'Empresa', 'select', a.empresa_id], ['hora', 'Início', 'time', a.hora]].map(([regra, rotulo, tipo, valor]) => {
         const l = document.createElement('label'), err = document.createElement('p'), inp = document.createElement(tipo === 'select' ? 'select' : 'input');
         if (tipo === 'select') opcoesEmpresa(inp, valor); else { inp.type = tipo; inp.value = valor; inp.autocomplete = 'off'; }
         inp.id = `${regra}-${a.id}`; l.htmlFor = inp.id; l.textContent = rotulo; err.className = 'erro-campo';
@@ -138,6 +141,10 @@ function render() {
         inp.id = `turma-${a.id}`; l.htmlFor = inp.id; l.textContent = 'Turma (opcional)'; err.className = 'erro-campo';
         opcoesTurma(turmas, inp, a.empresa_id, a.turma_id); form.insertBefore(err, caixa); form.insertBefore(inp, err); form.insertBefore(l, inp);
         cs.push(campo(inp, err, REGRAS.turma)); cs[1].inp.addEventListener('change', () => opcoesTurma(turmas, inp, cs[1].inp.value)); }
+      { const l = document.createElement('label'), err = document.createElement('p'), inp = document.createElement('input');
+        inp.type = 'time'; inp.value = a.hora_fim || ''; inp.id = `fim-${a.id}`; l.htmlFor = inp.id; l.textContent = 'Fim'; err.className = 'erro-campo';
+        form.insertBefore(l, cs[2].inp.nextElementSibling.nextElementSibling); l.after(inp); inp.after(err);
+        cs.push(campo(inp, err, regraFim(cs[2].inp))); }
       const salvar = async () => {
         const ok = await salvarCampos(cs, async () => { Object.assign(a, await api('aulas/' + a.id, { method: 'PATCH', body: corpo(cs, a.ativa) })); }, alvoErro(cs));
         if (ok) { editando = null; ordenar(); render(); $('status').textContent = 'Aula alterada.'; }
@@ -151,14 +158,14 @@ function render() {
     }
     const txt = document.createElement('div'); txt.className = 'txt';
     txt.innerHTML = '<div class="titulo"></div><div class="muted"></div>';
-    txt.children[0].textContent = `${a.hora} · ${a.nome}` + (a.ativa ? '' : ' (encerrada)');
+    txt.children[0].textContent = `${periodo(a)} · ${a.nome}` + (a.ativa ? '' : ' (encerrada)');
     txt.children[1].textContent = `${nomeEmpresa(a.empresa_id)}${a.turma_id && nomeTurma(a.turma_id) ? ' · ' + nomeTurma(a.turma_id) : ''} · ${[1, 2, 3, 4, 5, 6, 0].filter(d => a.dias.includes(d)).map(d => DIAS[d]).join(', ')}`;
     const alternar = async () => {
       try { Object.assign(a, await api('aulas/' + a.id, { method: 'PATCH', body: JSON.stringify({ ...a, ativa: !a.ativa }) })); ordenar(); render(); $('status').textContent = a.ativa ? 'Aula reativada.' : 'Aula encerrada: não aparece mais na chamada.'; }
       catch (e) { $('status').textContent = 'Não alterou: ' + e.message; }
     };
     acoes.append(botao('Editar', () => { editando = a.id; render(); }), botao(a.ativa ? 'Encerrar' : 'Reativar', alternar), botao('Excluir', async () => {
-      if (!await confirmar(`Excluir a aula ${a.nome} (${a.hora})?`, 'A aula será apagada. Aula com presenças registradas não pode ser excluída: use Encerrar.', 'Excluir aula')) return;
+      if (!await confirmar(`Excluir a aula ${a.nome} (${periodo(a)})?`, 'A aula será apagada. Aula com presenças registradas não pode ser excluída: use Encerrar.', 'Excluir aula')) return;
       try { await api('aulas/' + a.id, { method: 'DELETE' }); aulas = aulas.filter(x => x.id !== a.id); render(); $('status').textContent = 'Aula excluída.'; }
       catch (e) { $('status').textContent = 'Não excluiu: ' + e.message; }
     }, 'perigo'));
@@ -174,7 +181,7 @@ carregarEm($('lista'), () => Promise.all([api('aulas'), api('empresas'), api('tu
   $('nEmpresa').addEventListener('change', () => opcoesTurma(turmas, $('nTurma'), $('nEmpresa').value));
   empresas.forEach(x => $('filtroEmpresa').append(new Option(x.nome, x.id)));
   if (!empresas.length) $('eEmpresa').innerHTML = 'Nenhuma empresa cadastrada. <a href="/empresas.html">Cadastrar empresa</a>';
-  novo = [campo($('nNome'), $('eNome'), REGRAS.nome), campo($('nEmpresa'), $('eEmpresa'), REGRAS.empresa), campo($('nHora'), $('eHora'), REGRAS.hora), campoDias($('nDias'), [1, 3, 5], 'Dias'), campo($('nTurma'), $('eTurma'), REGRAS.turma)];
+  novo = [campo($('nNome'), $('eNome'), REGRAS.nome), campo($('nEmpresa'), $('eEmpresa'), REGRAS.empresa), campo($('nHora'), $('eHora'), REGRAS.hora), campoDias($('nDias'), [1, 3, 5], 'Dias'), campo($('nTurma'), $('eTurma'), REGRAS.turma), campo($('nFim'), $('eFim'), regraFim($('nHora')))];
   render();
 }, '<div class="item sk"></div>'.repeat(3));
 </script>

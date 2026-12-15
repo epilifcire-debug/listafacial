@@ -112,7 +112,7 @@ function montarAulas(aulas) {
   for (const [rotulo, lista] of [['Hoje', deHoje], ['Outros dias', ativas.filter(a => !a.dias.includes(dia))]]) {
     if (!lista.length) continue;
     const g = document.createElement('optgroup'); g.label = rotulo;
-    lista.forEach(a => g.append(new Option(`${a.hora} · ${a.nome} · ${a.empresa}${a.turma ? ' · ' + a.turma : ''}`, a.id)));
+    lista.forEach(a => g.append(new Option(`${periodo(a)} · ${a.nome} · ${a.empresa}${a.turma ? ' · ' + a.turma : ''}`, a.id)));
     sel.append(g);
   }
   const perto = deHoje.map(a => [Math.abs(min(a.hora) - min(agora)), a]).sort((x, y) => x[0] - y[0])[0];

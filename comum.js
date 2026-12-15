@@ -73,3 +73,6 @@ function opcoesTurma(turmas, sel, empresaId, atual, vazio = 'Sem turma') {
   sel.value = lista.some(t => t.id === atual) ? atual : '';
   sel.disabled = !lista.length;
 }
+
+// período da aula: "07:00 às 07:30" (aula antiga sem fim mostra só o início)
+const periodo = a => a.hora_fim ? `${a.hora} às ${a.hora_fim}` : a.hora;

@@ -31,7 +31,10 @@ test('CNPJ e empresa', () => {
 });
 
 test('aula', () => {
-  assert.deepStrictEqual(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [3, 1, 1], hora: '07:30' }), { nome: 'Funcional', empresa_id: E, turma_id: null, dias: [1, 3], hora: '07:30', ativa: true });
+  assert.deepStrictEqual(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [3, 1, 1], hora: '07:30' }), { nome: 'Funcional', empresa_id: E, turma_id: null, dias: [1, 3], hora: '07:30', hora_fim: null, ativa: true });
+  assert.strictEqual(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [1], hora: '07:00', hora_fim: '07:30' }).hora_fim, '07:30');
+  assert.ok(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [1], hora: '07:30', hora_fim: '07:30' }).erro);
+  assert.ok(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [1], hora: '07:30', hora_fim: '7:45' }).erro);
   assert.ok(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [], hora: '07:30' }).erro);
   assert.ok(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [7], hora: '07:30' }).erro);
   assert.ok(dadosAula({ nome: 'Funcional', empresa_id: E, dias: [1], hora: '24:00' }).erro);

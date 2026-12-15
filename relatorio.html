@@ -113,7 +113,7 @@ function folha(d, g, varias) {
         <thead><tr><th>Aluno</th><th>CPF</th><th class="num">Presenças</th><th class="num">Faltas</th><th class="num">Frequência</th></tr></thead>
         <tbody>${g.alunos.map(a => { const f = pct(a.presencas, a.aulas); return `<tr><td>${esc(a.nome)}</td><td>${a.cpf ? fmtCpf(a.cpf) : '—'}</td><td class="num">${a.presencas}</td><td class="num">${a.aulas - a.presencas}</td><td class="num${a.aulas && f < 75 ? ' baixa' : ''}">${a.aulas ? f + '%' : '—'}</td></tr>`; }).join('')}</tbody>
       </table></div>
-      ${total ? `<h2 style="font-size:15px;margin:20px 0 6px">Aulas realizadas</h2><ul class="aulas-lista">${g.aulas.map(a => `<li>${a.data.slice(8)}/${a.data.slice(5, 7)} · ${esc(a.hora)} · ${esc(a.nome)}${a.turma && !g.turma ? ' · ' + esc(a.turma) : ''}</li>`).join('')}</ul>` : ''}
+      ${total ? `<h2 style="font-size:15px;margin:20px 0 6px">Aulas realizadas</h2><ul class="aulas-lista">${g.aulas.map(a => `<li>${a.data.slice(8)}/${a.data.slice(5, 7)} · ${esc(periodo(a))} · ${esc(a.nome)}${a.turma && !g.turma ? ' · ' + esc(a.turma) : ''}</li>`).join('')}</ul>` : ''}
       <p class="muted" style="margin-top:16px">Frequência = presenças ÷ aulas que tiveram chamada no mês (aulas da turma e aulas sem turma${g.turma ? '' : '; aluno sem turma conta todas'}). Abaixo de 75% aparece em vermelho.</p>
     </section>`;
 }

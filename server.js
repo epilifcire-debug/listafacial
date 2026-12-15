@@ -74,6 +74,7 @@ async function criarTabelas() {
     CREATE UNIQUE INDEX IF NOT EXISTS turmas_nome ON presenca.turmas (empresa_id, lower(nome));
     -- turma é opcional no aluno e na aula; excluir a turma só desfaz a ligação
     ALTER TABLE presenca.alunos ADD COLUMN IF NOT EXISTS turma_id uuid REFERENCES presenca.turmas(id) ON DELETE SET NULL;
+    ALTER TABLE presenca.aulas ADD COLUMN IF NOT EXISTS hora_fim text;
     ALTER TABLE presenca.aulas ADD COLUMN IF NOT EXISTS turma_id uuid REFERENCES presenca.turmas(id) ON DELETE SET NULL;
     ALTER TABLE presenca.presencas ADD COLUMN IF NOT EXISTS aula_id uuid REFERENCES presenca.aulas(id);
     -- 1 presença por aluno por dia e por aula (antes era só por dia)
@@ -89,7 +90,7 @@ const CADASTROS = {
   turmas: { valida: dadosTurma, campos: ['nome', 'empresa_id'], editaveis: ['nome'], ordem: 'nome',
     extra: ', (SELECT count(*) FROM presenca.alunos a WHERE a.turma_id = turmas.id)::int alunos',
     repetido: 'Já existe uma turma com esse nome nesta empresa.', emUso: '' },
-  aulas: { valida: dadosAula, campos: ['nome', 'empresa_id', 'turma_id', 'dias', 'hora', 'ativa'], ordem: 'ativa DESC, hora, nome',
+  aulas: { valida: dadosAula, campos: ['nome', 'empresa_id', 'turma_id', 'dias', 'hora', 'hora_fim', 'ativa'], ordem: 'ativa DESC, hora, nome',
     repetido: 'Aula repetida.', emUso: 'Esta aula já tem presenças registradas. Marque como encerrada em vez de excluir.' },
 };
 // A turma escolhida precisa ser da mesma empresa do aluno ou da aula.
@@ -251,12 +252,12 @@ async function api(req, res, url) {
     if (turma && !UUID.test(turma)) return json(res, 400, { erro: 'Turma inválida.' });
     const e = (await db.query('SELECT nome, cnpj, responsavel FROM presenca.empresas WHERE id = $1', [empresa])).rows[0];
     if (!e) return json(res, 404, { erro: 'Empresa não encontrada.' });
-    const realizadas = `SELECT DISTINCT p.aula_id, p.data, a.turma_id, a.nome, a.hora
+    const realizadas = `SELECT DISTINCT p.aula_id, p.data, a.turma_id, a.nome, a.hora, a.hora_fim
       FROM presenca.presencas p JOIN presenca.aulas a ON a.id = p.aula_id
       WHERE a.empresa_id = $1 AND p.data >= ($2 || '-01')::date AND p.data < ($2 || '-01')::date + interval '1 month'`;
     const daTurma = (r, tid) => `(${tid} IS NULL OR ${r}.turma_id IS NULL OR ${r}.turma_id = ${tid})`;
     const aulas = (await db.query(`
-      SELECT to_char(r.data, 'YYYY-MM-DD') data, r.nome, r.hora, t.nome turma
+      SELECT to_char(r.data, 'YYYY-MM-DD') data, r.nome, r.hora, r.hora_fim, t.nome turma
       FROM (${realizadas}) r LEFT JOIN presenca.turmas t ON t.id = r.turma_id
       WHERE ${daTurma('r', '$3::uuid')} ORDER BY r.data, r.hora`, [empresa, mes, turma])).rows;
     const alunos = (await db.query(`
