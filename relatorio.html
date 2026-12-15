@@ -84,7 +84,6 @@ const hojeSP = new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_P
 const [ano, mesAtual, dia] = hojeSP.split('-').map(Number);
 const anterior = mesAtual === 1 ? `${ano - 1}-12` : `${ano}-${String(mesAtual - 1).padStart(2, '0')}`;
 $('mes').value = dia <= 5 ? anterior : hojeSP.slice(0, 7);
-$('mes').max = hojeSP.slice(0, 7);
 
 function vazio(titulo, texto, acao) {
   $('relatorio').innerHTML = `<div class="vazio"><h3>${esc(titulo)}</h3><p>${esc(texto)}</p>${acao || ''}</div>`;
