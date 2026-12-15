@@ -11,9 +11,9 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/estilo.css">
-<script src="onda.js"></script>
-<script src="pwa.js" defer></script>
+<link rel="stylesheet" href="/estilo.css?v=__VERSAO__">
+<script src="onda.js?v=__VERSAO__"></script>
+<script src="pwa.js?v=__VERSAO__" defer></script>
 <style>
   main { width: 100%; max-width: 1100px; margin: 0 auto; padding: 16px; }
   .novo { margin-bottom: 20px; }
@@ -70,7 +70,7 @@
   <div class="lista" id="lista" aria-busy="true"></div>
 </main>
 <footer class="assinatura"><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a><span class="versao">v__VERSAO__</span></footer>
-<script src="comum.js"></script>
+<script src="comum.js?v=__VERSAO__"></script>
 <script>
 let aulas = [], empresas = [], turmas = [], editando = null;
 const nomeEmpresa = id => (empresas.find(e => e.id === id) || {}).nome || 'Empresa removida';
