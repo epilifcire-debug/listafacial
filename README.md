@@ -1,4 +1,4 @@
-# Lista Facial
+# Avalie360 — Lista de presença facial
 
 Lista de presença por reconhecimento facial. O reconhecimento roda no navegador; o servidor Node guarda os dados no Postgres.
 

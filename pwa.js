@@ -13,11 +13,11 @@ if ('serviceWorker' in navigator) {
     const [de, para] = await Promise.all([versao(navigator.serviceWorker.controller), versao(reg.waiting)]);
     const div = document.createElement('div');
     div.id = 'avisoVersao'; div.setAttribute('role', 'status');
-    div.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;max-width:440px;margin:0 auto;z-index:2000;background:#fff;color:#0e2142;border:1px solid #d5dee8;border-radius:12px;padding:16px;box-shadow:0 12px 32px -16px rgb(14 33 66/.35);font:15px/1.4 system-ui,sans-serif';
+    div.style.cssText = 'position:fixed;left:16px;right:16px;bottom:16px;max-width:440px;margin:0 auto;z-index:2000;background:#fff;color:#16214e;border:1px solid #d5dee8;border-radius:12px;padding:16px;box-shadow:0 12px 32px -16px rgb(22 33 78/.35);font:15px/1.4 system-ui,sans-serif';
     div.innerHTML = '<strong style="display:block;margin-bottom:4px">Nova versão disponível</strong><span></span>'
       + '<div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap">'
-      + '<button type="button" style="min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #d5dee8;background:#fff;color:#0e2142;font:inherit;cursor:pointer">Depois</button>'
-      + '<button type="button" style="min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #1576ad;background:#1576ad;color:#fff;font:inherit;font-weight:500;cursor:pointer">Atualizar agora</button></div>';
+      + '<button type="button" style="min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #d5dee8;background:#fff;color:#16214e;font:inherit;cursor:pointer">Depois</button>'
+      + '<button type="button" style="min-height:44px;padding:0 16px;border-radius:8px;border:1px solid #3e6dcb;background:#3e6dcb;color:#fff;font:inherit;font-weight:500;cursor:pointer">Atualizar agora</button></div>';
     div.querySelector('span').textContent = `v${de} → v${para}`;
     const [depois, agora] = div.querySelectorAll('button');
     depois.onclick = () => div.remove();

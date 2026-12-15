@@ -33,7 +33,7 @@
   }
 
   // inicio: 0 = começa descoberto; 0.5 = começa com a tela já coberta (só recua)
-  function ondaTela(onMeio = () => {}, { inicio = 0, duracao = 1300, spread = 0.38, onda = '#0e2142', borda = '#22d3e0' } = {}) {
+  function ondaTela(onMeio = () => {}, { inicio = 0, duracao = 1300, spread = 0.38, onda = '#16214e', borda = '#3e6dcb' } = {}) {
     const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (reduzir) return Promise.resolve(inicio < 0.5 ? onMeio() : undefined);
     const tela = document.createElement('div');

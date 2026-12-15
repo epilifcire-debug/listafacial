@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Relatório — Presença Facial</title>
+<title>Relatório — Avalie360</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#0e2142">
+<meta name="theme-color" content="#16214e">
 <link rel="icon" href="/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -33,12 +33,12 @@
   .filtros > div { flex: 1 1 200px; }
   #mesAno { flex: 0 0 96px; }
   .sede { font-size: 15px; margin: 2px 0; }
-  .sede b { font-weight: 600; color: var(--destaque, #1576ad); }
+  .sede b { font-weight: 600; color: var(--destaque, #3e6dcb); }
   .filtros > div:first-child { flex-basis: 300px; }
   .resumo { display: flex; gap: 24px; flex-wrap: wrap; margin: 4px 0 16px; }
   .resumo b { display: block; font-family: var(--titulo); font-weight: 600; font-size: 28px; line-height: 1.1; }
   .doc-cabeca { display: flex; justify-content: space-between; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
-  .doc-cabeca img { width: 120px; height: auto; }
+  .doc-cabeca img { width: 200px; height: auto; }
   .baixa { color: var(--erro); font-weight: 600; }
   .rolagem { overflow-x: auto; }
   .folha + .folha { margin-top: 32px; padding-top: 24px; border-top: 1px solid var(--borda, #d5dee8); }
@@ -56,7 +56,7 @@
 <body>
 <script>ondaRevelar()</script>
 <header class="topo">
-  <a href="/" class="marca"><img src="/img/marca.png" alt="" width="36" height="36"><span>Presença Facial</span></a>
+  <a href="/" class="marca"><img src="/img/marca.png" alt="" width="30" height="36"><span>Avalie360</span></a>
   <span id="quem"></span>
   <nav aria-label="Principal"><a href="/">Chamada</a><a href="/alunos.html">Alunos</a><a href="/turmas.html">Turmas</a><a href="/aulas.html">Aulas</a><a href="/empresas.html">Empresas</a><a href="/relatorio.html" aria-current="page">Relatório</a></nav>
   <button id="sair">Sair</button>
@@ -124,7 +124,7 @@ function folha(d, g, varias) {
         <div><h1 style="font-size:20px">Relatório de frequência</h1>
         ${sede ? `<div class="sede">Turma (sede): <b>${sede}</b></div>` : ''}
         <div class="muted">${esc(d.empresa.nome)}${d.empresa.cnpj ? ' · CNPJ ' + fmtCnpj(d.empresa.cnpj) : ''} · ${nomeMes(d.mes)}</div></div>
-        <img src="/img/logo.png" alt="Presença Facial" width="640" height="486">
+        <img src="/img/logo.png" alt="Avalie360" width="1200" height="374">
       </div>
       <div class="resumo"><div><b>${total}</b><span class="muted">aulas no mês</span></div><div><b>${g.alunos.length}</b><span class="muted">alunos</span></div><div><b>${media}%</b><span class="muted">frequência média</span></div></div>
       ${total ? '' : '<p class="muted">Nenhuma aula desta turma teve chamada neste mês.</p>'}

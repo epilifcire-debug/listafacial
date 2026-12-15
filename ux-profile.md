@@ -1,4 +1,4 @@
-# Perfil visual — Presença Facial
+# Perfil visual — Avalie360
 
 Ler antes de qualquer mudança de layout, cor, tipografia ou texto de interface.
 
@@ -8,8 +8,8 @@ Ler antes de qualquer mudança de layout, cor, tipografia ou texto de interface.
 - Vocabulário: aluno, chamada, presença, cadastro, rosto, empresa, turma, aula.
 
 ## Identidade
-- Logo do cliente em `img/` (versão transparente em todas as telas; símbolo nos ícones do PWA).
-- Elemento memorável: as cantoneiras de leitura do logo emoldurando a câmera (`.moldura`); ficam verdes ao reconhecer o aluno.
+- Nome do app: **Avalie360** (Consultoria & Projetos). Logo do cliente em `img/logo.png` (transparente, tirada da logo em fundo preto); símbolo "A" com o anel laranja em `img/marca.png` e nos ícones do PWA (fundo branco circular).
+- Elemento memorável: as cantoneiras de leitura emoldurando a câmera (`.moldura`), em azul-marinho, laranja e azul como o anel do logo; ficam verdes ao reconhecer o aluno.
 - Tom: técnico e limpo.
 
 ## Cores
@@ -17,13 +17,13 @@ Ler antes de qualquer mudança de layout, cor, tipografia ou texto de interface.
 |---|---|---|
 | Fundo | #eef3f8 | 60% |
 | Superfície | #ffffff | 30% (painéis, cabeçalho) |
-| Texto | #0e2142 | azul-marinho do logo |
-| Destaque | #1576ad | ações, foco (10%) |
-| Apoio | #0bacfd / #22d3e0 | só nas cantoneiras e na borda do login |
+| Texto | #16214e | azul-marinho do "A" do logo |
+| Destaque | #3e6dcb | azul do "valie": ações, links (10%) |
+| Laranja | #fe3201 | laranja do "360°": só foco, cantoneira e borda do login (não usar em texto pequeno: contraste baixo) |
 | Status | #15803d ok · #c62828 erro | presença registrada / erros |
 
 ## Tipografia
-- Títulos: Montserrat 600 (a mesma família geométrica do logo).
+- Títulos: Montserrat 600 (geométrica, combina com o logo).
 - Interface: fonte do sistema 400/500.
 - Pesos permitidos: 400 / 500 / 600.
 

@@ -1,7 +1,7 @@
-/* Estilo compartilhado das telas do Presença Facial (padrão EFCsys + identidade do logo). Paleta em ux-profile.md. */
+/* Estilo compartilhado das telas do Avalie360 (padrão EFCsys + identidade do logo). Paleta em ux-profile.md. */
 :root {
-  --fundo: #eef3f8; --superficie: #fff; --texto: #0e2142; --muted: #5b6b80; --borda: #d5dee8;
-  --destaque: #1576ad; --ceu: #0bacfd; --turquesa: #22d3e0;
+  --fundo: #eef3f8; --superficie: #fff; --texto: #16214e; --muted: #5b6b80; --borda: #d5dee8;
+  --destaque: #3e6dcb; --laranja: #fe3201;
   --ok: #15803d; --erro: #c62828; --info: #475569;
   --titulo: "Montserrat", system-ui, sans-serif;
 }
@@ -9,13 +9,13 @@
 body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; line-height: 1.5; margin: 0; background: var(--fundo); color: var(--texto); min-height: 100vh; display: flex; flex-direction: column; }
 h1, h2 { font-family: var(--titulo); font-weight: 600; line-height: 1.2; margin: 0; }
 a { color: var(--destaque); }
-:focus-visible { outline: 2px solid var(--ceu); outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--laranja); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Cabeçalho */
 .topo { background: var(--superficie); border-bottom: 1px solid var(--borda); padding: 8px 16px; display: flex; align-items: center; gap: 8px 16px; flex-wrap: wrap; }
 .marca { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--texto); font-family: var(--titulo); font-weight: 600; font-size: 18px; margin-right: auto; min-height: 44px; }
-.marca img { width: 36px; height: 36px; }
+.marca img { width: auto; height: 36px; }
 .topo nav { display: flex; gap: 4px; }
 .topo nav a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; border-radius: 8px; text-decoration: none; color: var(--muted); font-weight: 500; }
 .topo nav a[aria-current="page"] { color: var(--texto); background: var(--fundo); box-shadow: inset 0 -2px 0 var(--destaque); }
@@ -60,7 +60,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 .vazio p { margin: 0 0 16px; }
 
 /* Skeleton (só aparece se demorar mais de 150 ms) */
-.sk { background: rgb(14 33 66 / .08); border-radius: 8px; position: relative; overflow: hidden; }
+.sk { background: rgb(22 33 78 / .08); border-radius: 8px; position: relative; overflow: hidden; }
 .sk::after { content: ""; position: absolute; inset: 0; transform: translateX(-100%); background: linear-gradient(90deg, transparent, rgb(255 255 255 / .5), transparent); animation: sk-brilho 1.4s ease-in-out infinite; }
 @keyframes sk-brilho { to { transform: translateX(100%); } }
 
@@ -68,14 +68,14 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 .moldura { position: relative; }
 .moldura > .canto { position: absolute; width: 34px; height: 34px; border: 4px solid; pointer-events: none; z-index: 2; }
 .canto.ce { top: 10px; left: 10px; border-right: 0; border-bottom: 0; border-color: var(--texto); border-top-left-radius: 10px; }
-.canto.cd { top: 10px; right: 10px; border-left: 0; border-bottom: 0; border-color: var(--ceu); border-top-right-radius: 10px; }
+.canto.cd { top: 10px; right: 10px; border-left: 0; border-bottom: 0; border-color: var(--laranja); border-top-right-radius: 10px; }
 .canto.be { bottom: 10px; left: 10px; border-right: 0; border-top: 0; border-color: var(--texto); border-bottom-left-radius: 10px; }
-.canto.bd { bottom: 10px; right: 10px; border-left: 0; border-top: 0; border-color: var(--turquesa); border-bottom-right-radius: 10px; }
+.canto.bd { bottom: 10px; right: 10px; border-left: 0; border-top: 0; border-color: var(--destaque); border-bottom-right-radius: 10px; }
 .moldura.lido > .canto { border-color: var(--ok); }
 
 /* Janela de confirmação */
 dialog.confirmar { border: 1px solid var(--borda); border-radius: 12px; padding: 20px; max-width: min(420px, calc(100vw - 32px)); color: var(--texto); }
-dialog.confirmar::backdrop { background: rgb(14 33 66 / .45); }
+dialog.confirmar::backdrop { background: rgb(22 33 78 / .45); }
 dialog.confirmar h2 { font-size: 18px; margin-bottom: 8px; }
 dialog.confirmar p { margin: 0 0 20px; color: var(--muted); }
 dialog.confirmar .acoes { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }

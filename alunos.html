@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Alunos — Presença Facial</title>
+<title>Alunos — Avalie360</title>
 <link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#0e2142">
+<meta name="theme-color" content="#16214e">
 <link rel="icon" href="/img/favicon.png" type="image/png">
 <link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -38,7 +38,7 @@
   .rotulo { font-size: 14px; font-weight: 500; margin-bottom: 6px; }
   .botao-arquivo { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; margin: 0; border-radius: 8px; border: 1px solid var(--borda); background: var(--superficie); font-size: 16px; cursor: pointer; transition: opacity 150ms ease-out; }
   .botao-arquivo:hover { opacity: .88; }
-  #nFoto:focus-visible + .botao-arquivo { outline: 2px solid var(--ceu); outline-offset: 2px; }
+  #nFoto:focus-visible + .botao-arquivo { outline: 2px solid var(--laranja); outline-offset: 2px; }
   #nFoto[aria-invalid="true"] + .botao-arquivo { border-color: var(--erro); }
   #nPrevia { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--borda); }
   .foto-campo .muted { margin: 6px 0 0; }
@@ -53,7 +53,7 @@
 <body>
 <script>ondaRevelar()</script>
 <header class="topo">
-  <a href="/" class="marca"><img src="/img/marca.png" alt="" width="36" height="36"><span>Presença Facial</span></a>
+  <a href="/" class="marca"><img src="/img/marca.png" alt="" width="30" height="36"><span>Avalie360</span></a>
   <span id="quem"></span>
   <nav aria-label="Principal"><a href="/">Chamada</a><a href="/alunos.html" aria-current="page">Alunos</a><a href="/turmas.html">Turmas</a><a href="/aulas.html">Aulas</a><a href="/empresas.html">Empresas</a><a href="/relatorio.html">Relatório</a></nav>
   <button id="sair">Sair</button>

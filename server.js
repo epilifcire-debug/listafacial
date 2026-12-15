@@ -1,4 +1,4 @@
-// Servidor do Lista Facial: entrega os arquivos do app e guarda alunos/fotos/presenças no Postgres.
+// Servidor do Avalie360: entrega os arquivos do app e guarda alunos/fotos/presenças no Postgres.
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
@@ -310,5 +310,5 @@ const servidor = http.createServer(async (req, res) => {
 });
 
 criarTabelas()
-  .then(() => servidor.listen(PORT, () => console.log(`Lista Facial em http://localhost:${PORT}`)))
+  .then(() => servidor.listen(PORT, () => console.log(`Avalie360 em http://localhost:${PORT}`)))
   .catch(e => { console.error('Falha ao preparar o banco:', e.message); process.exit(1); });
