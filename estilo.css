@@ -1,10 +1,21 @@
 /* Estilo compartilhado das telas do Avalie360 (padrão EFCsys + identidade do logo). Paleta em ux-profile.md. */
 :root {
   --fundo: #eef3f8; --superficie: #fff; --texto: #16214e; --muted: #5b6b80; --borda: #d5dee8;
-  --destaque: #3e6dcb; --laranja: #fe3201;
+  --destaque: #3e6dcb; --botao: #3e6dcb; --laranja: #fe3201; --campo: #f8fbfd;
   --ok: #15803d; --erro: #c62828; --info: #475569;
   --titulo: "Montserrat", system-ui, sans-serif;
 }
+/* Modo noturno (botão Pixel Ícone, tema.js): azul-marinho do logo no fundo, azul mais claro nos links */
+.dark {
+  color-scheme: dark;
+  --fundo: #0c1230; --superficie: #151d44; --texto: #e6eaf6; --muted: #9ca7c6; --borda: #2b3668;
+  --destaque: #8eacf3; --botao: #3e6dcb; --campo: #101839; --erro: #ff7b7b; --info: #b6c0dc;
+}
+.dark .marca img { background: #fff; border-radius: 8px; padding: 2px 4px; } /* o "A" do logo é azul-escuro: precisa de fundo claro */
+.dark button.perigo-cheio { background: #c62828; border-color: #c62828; }
+.dark .sk { background: rgb(255 255 255 / .06); }
+.dark .sk::after { background: linear-gradient(90deg, transparent, rgb(255 255 255 / .08), transparent); }
+.dark dialog.confirmar::backdrop { background: rgb(0 0 0 / .6); }
 * { box-sizing: border-box; }
 body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; line-height: 1.5; margin: 0; background: var(--fundo); color: var(--texto); min-height: 100vh; display: flex; flex-direction: column; }
 h1, h2 { font-family: var(--titulo); font-weight: 600; line-height: 1.2; margin: 0; }
@@ -39,7 +50,7 @@ a { color: var(--destaque); }
 button { font: inherit; font-weight: 500; min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto); cursor: pointer; transition: opacity 150ms ease-out, transform 150ms ease-out; }
 button:hover:not(:disabled) { opacity: .88; }
 button:active:not(:disabled) { transform: scale(.98); }
-button.primario { background: var(--destaque); border-color: var(--destaque); color: #fff; }
+button.primario { background: var(--botao); border-color: var(--botao); color: #fff; }
 button.ativo { background: var(--ok); border-color: var(--ok); color: #fff; }
 button.perigo { color: var(--erro); }
 button.perigo-cheio { background: var(--erro); border-color: var(--erro); color: #fff; }
@@ -47,7 +58,7 @@ button:disabled { opacity: .55; cursor: default; }
 
 /* Campos */
 label { display: block; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
-input[type=text], input[type=search], input[type=date], input[type=time], input[type=month], input[type=password], input[type=tel], select { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 8px; background: #f8fbfd; color: var(--texto); width: 100%; }
+input[type=text], input[type=search], input[type=date], input[type=time], input[type=month], input[type=password], input[type=tel], select { font: inherit; min-height: 44px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 8px; background: var(--campo); color: var(--texto); width: 100%; }
 input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--erro); }
 .erro-campo { color: var(--erro); font-size: 14px; margin: 6px 0 0; min-height: 0; }
 .erro-campo:empty { display: none; }
@@ -74,7 +85,7 @@ input[aria-invalid="true"], select[aria-invalid="true"] { border-color: var(--er
 .moldura.lido > .canto { border-color: var(--ok); }
 
 /* Janela de confirmação */
-dialog.confirmar { border: 1px solid var(--borda); border-radius: 12px; padding: 20px; max-width: min(420px, calc(100vw - 32px)); color: var(--texto); }
+dialog.confirmar { border: 1px solid var(--borda); border-radius: 12px; padding: 20px; max-width: min(420px, calc(100vw - 32px)); color: var(--texto); background: var(--superficie); }
 dialog.confirmar::backdrop { background: rgb(22 33 78 / .45); }
 dialog.confirmar h2 { font-size: 18px; margin-bottom: 8px; }
 dialog.confirmar p { margin: 0 0 20px; color: var(--muted); }

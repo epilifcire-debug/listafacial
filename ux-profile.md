@@ -22,6 +22,11 @@ Ler antes de qualquer mudança de layout, cor, tipografia ou texto de interface.
 | Laranja | #fe3201 | laranja do "360°": só foco, cantoneira e borda do login (não usar em texto pequeno: contraste baixo) |
 | Status | #15803d ok · #c62828 erro | presença registrada / erros |
 
+## Modo noturno
+- Botão "Pixel Ícone" (`tema.js`, padrão efcsys-skills): no cabeçalho ao lado do Sair; no login e na página de erro, no canto. Sol (pixels azul-marinho, brilho laranja) vira lua (pixels brancos, brilho azul). Padrão é claro; a escolha fica salva no aparelho.
+- Cores no escuro: fundo #0c1230, superfície #151d44, texto #e6eaf6, apoio #9ca7c6, borda #2b3668, links #8eacf3; botões continuam #3e6dcb com texto branco.
+- Continuam claros no escuro: a folha do relatório (documento entregue à empresa), a área do logo no login e um fundo branco atrás do símbolo "A" (o topo do A é azul-escuro).
+
 ## Tipografia
 - Títulos: Montserrat 600 (geométrica, combina com o logo).
 - Interface: fonte do sistema 400/500.

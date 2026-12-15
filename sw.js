@@ -2,7 +2,7 @@
 const VERSAO = '__VERSAO__';
 const CACHE = 'presenca-' + VERSAO;
 // Só arquivos públicos. Nunca /api nem páginas que exigem login.
-const PUBLICOS = ['/erro.html', '/estilo.css', '/img/logo.png', '/img/marca.png', '/img/favicon.png'];
+const PUBLICOS = ['/erro.html', '/estilo.css', '/tema.js', '/img/logo.png', '/img/marca.png', '/img/favicon.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(PUBLICOS))));
 

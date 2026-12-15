@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/estilo.css?v=__VERSAO__">
+<script src="tema.js?v=__VERSAO__"></script>
 <script src="onda.js?v=__VERSAO__"></script>
 <script src="pwa.js?v=__VERSAO__" defer></script>
 <style>
@@ -35,7 +36,7 @@
   .dias .opcoes { display: flex; gap: 6px; flex-wrap: wrap; }
   .dias label { margin: 0; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border: 1px solid var(--borda); border-radius: 8px; background: var(--superficie); cursor: pointer; font-weight: 500; }
   .dias input { width: 18px; height: 18px; accent-color: var(--destaque); }
-  .dias label:has(input:checked) { border-color: var(--destaque); background: #ebf0fb; }
+  .dias label:has(input:checked) { border-color: var(--destaque); background: color-mix(in srgb, var(--destaque) 14%, var(--superficie)); }
   .item.encerrada { opacity: .7; }
   .cabeca select { width: auto; min-width: 200px; }
 </style>

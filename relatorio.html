@@ -12,6 +12,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/estilo.css?v=__VERSAO__">
+<script src="tema.js?v=__VERSAO__"></script>
 <script src="onda.js?v=__VERSAO__"></script>
 <script src="pwa.js?v=__VERSAO__" defer></script>
 <style>
@@ -32,6 +33,7 @@
   .filtros { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
   .filtros > div { flex: 1 1 200px; }
   #mesAno { flex: 0 0 96px; }
+  .dark #relatorio { --superficie: #fff; --texto: #16214e; --muted: #5b6b80; --borda: #d5dee8; --destaque: #3e6dcb; --erro: #c62828; color: var(--texto); color-scheme: light; }
   .sede { font-size: 15px; margin: 2px 0; }
   .sede b { font-weight: 600; color: var(--destaque, #3e6dcb); }
   .filtros > div:first-child { flex-basis: 300px; }

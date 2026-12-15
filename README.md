@@ -11,6 +11,7 @@ Lista de presença por reconhecimento facial. O reconhecimento roda no navegador
 - **Empresas:** tela de cadastro (nome, CNPJ e responsável opcionais). Todo aluno é ligado a uma empresa.
 - **Turmas (opcional):** cada turma pertence a uma empresa. Aluno e aula podem ter turma; excluir a turma só desliga alunos e aulas dela.
 - **Aulas:** tela de cadastro com nome, empresa, turma (opcional), dias da semana e período (ex.: 07:00 às 07:30); aula pode ser encerrada (sai da chamada, mantém o histórico).
+- **Modo noturno:** botão Pixel Ícone (sol ↔ lua) no cabeçalho; a escolha fica salva no aparelho.
 - **Chamada:** escolhe a aula (o app já sugere a de hoje mais perto do horário), liga a câmera, reconhece e registra a presença (1 vez por aluno, por dia, por aula).
 - **Relatório mensal:** por empresa e mês sai uma folha por turma (cada turma é uma sede da empresa; ou só a turma escolhida), com a turma de cada aluno, e mostra presenças, faltas e frequência de cada aluno, com as aulas realizadas. Imprimir/salvar PDF ou baixar CSV para entregar à empresa. Frequência = presenças ÷ aulas que tiveram chamada no mês: aluno com turma conta as aulas da turma dele e as aulas sem turma; aluno sem turma conta todas as aulas da empresa.
 - **Exportação:** CSV do dia / completo.

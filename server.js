@@ -23,7 +23,7 @@ const TZ = "'America/Sao_Paulo'";
 const SEM_AULA = '00000000-0000-0000-0000-000000000000'; // presença registrada sem aula escolhida
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.css': 'text/css; charset=utf-8' };
-const PERMITIDOS = /^\/(index\.html|alunos\.html|empresas\.html|aulas\.html|turmas\.html|relatorio\.html|comum\.js|login\.html|erro\.html|estilo\.css|onda\.js|pwa\.js|sw\.js|manifest\.webmanifest|face-api\.js|(model|img)\/[\w.-]+)$/;
+const PERMITIDOS = /^\/(index\.html|alunos\.html|empresas\.html|aulas\.html|turmas\.html|relatorio\.html|comum\.js|tema\.js|login\.html|erro\.html|estilo\.css|onda\.js|pwa\.js|sw\.js|manifest\.webmanifest|face-api\.js|(model|img)\/[\w.-]+)$/;
 const PAGINAS_PROTEGIDAS = ['/index.html', '/alunos.html', '/empresas.html', '/aulas.html', '/turmas.html', '/relatorio.html']; // só os arquivos do app, nada de server.js/.git
 
 async function criarTabelas() {
