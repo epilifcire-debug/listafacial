@@ -9,9 +9,10 @@ Lista de presença por reconhecimento facial. O reconhecimento roda no navegador
 - **Alunos:** o admin cadastra cada aluno com nome completo, CPF (validado, sem repetir) e celular. O aluno não tem conta nem acesso ao app. Tela com foto, dados, busca por nome ou CPF, editar e excluir.
 - **Rosto:** pode entrar já no cadastro (foto tirada ou escolhida no celular, opcional) ou depois, pela câmera na tela de chamada (escolhe o aluno + 3 capturas, mais preciso). Aluno sem rosto não é reconhecido na chamada.
 - **Empresas:** tela de cadastro (nome, CNPJ e responsável opcionais). Todo aluno é ligado a uma empresa.
-- **Aulas:** tela de cadastro com nome, empresa, dias da semana e horário; aula pode ser encerrada (sai da chamada, mantém o histórico).
+- **Turmas (opcional):** cada turma pertence a uma empresa. Aluno e aula podem ter turma; excluir a turma só desliga alunos e aulas dela.
+- **Aulas:** tela de cadastro com nome, empresa, turma (opcional), dias da semana e horário; aula pode ser encerrada (sai da chamada, mantém o histórico).
 - **Chamada:** escolhe a aula (o app já sugere a de hoje mais perto do horário), liga a câmera, reconhece e registra a presença (1 vez por aluno, por dia, por aula).
-- **Relatório mensal:** por empresa e mês, mostra presenças, faltas e frequência de cada aluno, com as aulas realizadas. Imprimir/salvar PDF ou baixar CSV para entregar à empresa. Frequência = presenças ÷ aulas da empresa que tiveram chamada no mês.
+- **Relatório mensal:** por empresa e mês (e turma, se quiser), mostra presenças, faltas e frequência de cada aluno, com as aulas realizadas. Imprimir/salvar PDF ou baixar CSV para entregar à empresa. Frequência = presenças ÷ aulas que tiveram chamada no mês: aluno com turma conta as aulas da turma dele e as aulas sem turma; aluno sem turma conta todas as aulas da empresa.
 - **Exportação:** CSV do dia / completo.
 - **Dados:** alunos (nome, CPF, celular, foto pequena, dados do rosto) e presenças ficam no Postgres, schema `presenca` (tabelas criadas sozinhas ao iniciar).
 

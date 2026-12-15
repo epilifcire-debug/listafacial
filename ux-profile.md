@@ -5,7 +5,7 @@ Ler antes de qualquer mudança de layout, cor, tipografia ou texto de interface.
 ## Assunto
 - Produto: lista de presença por reconhecimento facial para um personal trainer (mais de 100 alunos).
 - Quem usa: só o professor/personal (`ericfilipe` Admin master, `thiagopersonal` Admin). Alunos não têm acesso.
-- Vocabulário: aluno, chamada, presença, cadastro, rosto.
+- Vocabulário: aluno, chamada, presença, cadastro, rosto, empresa, turma, aula.
 
 ## Identidade
 - Logo do cliente em `img/` (versão transparente em todas as telas; símbolo nos ícones do PWA).
@@ -34,8 +34,9 @@ Ler antes de qualquer mudança de layout, cor, tipografia ou texto de interface.
 | / | painel de trabalho: câmera + cadastro + lista do dia |
 | /alunos.html | lista em grade (foto + nome), renomear no cartão, excluir com confirmação |
 | /empresas.html | formulário + lista, editar na linha |
+| /turmas.html | formulário + lista, editar nome na linha |
 | /aulas.html | formulário + lista (dias como caixas), encerrar/reativar |
-| /relatorio.html | relatório imprimível (tabela), filtros mês + empresa |
+| /relatorio.html | relatório imprimível (tabela), filtros mês + empresa + turma |
 | 404 / 500 / offline | `erro.html` |
 
 ## Movimento

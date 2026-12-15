@@ -52,13 +52,14 @@
 <header class="topo">
   <a href="/" class="marca"><img src="/img/marca.png" alt="" width="36" height="36"><span>Presença Facial</span></a>
   <span id="quem"></span>
-  <nav aria-label="Principal"><a href="/">Chamada</a><a href="/alunos.html">Alunos</a><a href="/aulas.html">Aulas</a><a href="/empresas.html">Empresas</a><a href="/relatorio.html" aria-current="page">Relatório</a></nav>
+  <nav aria-label="Principal"><a href="/">Chamada</a><a href="/alunos.html">Alunos</a><a href="/turmas.html">Turmas</a><a href="/aulas.html">Aulas</a><a href="/empresas.html">Empresas</a><a href="/relatorio.html" aria-current="page">Relatório</a></nav>
   <button id="sair">Sair</button>
 </header>
 <main>
   <div class="filtros">
     <div><label for="mes">Mês</label><input type="month" id="mes"></div>
     <div><label for="empresa">Empresa</label><select id="empresa"></select></div>
+    <div><label for="turma">Turma</label><select id="turma"></select></div>
     <div class="acoes-rel" style="flex:0 0 auto;display:flex;gap:8px;flex-wrap:wrap">
       <button type="button" class="primario" id="btnImprimir" disabled>Imprimir ou salvar PDF</button>
       <button type="button" id="btnCsv" disabled>Baixar CSV</button>
@@ -70,7 +71,7 @@
 <footer class="assinatura"><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a><span class="versao">v__VERSAO__</span></footer>
 <script src="comum.js"></script>
 <script>
-let dados = null;
+let dados = null, turmas = [];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const nomeMes = m => `${MESES[+m.slice(5) - 1]} de ${m.slice(0, 4)}`;
 const pct = (p, t) => t ? Math.round(p / t * 100) : 0;
@@ -90,42 +91,47 @@ function vazio(titulo, texto, acao) {
 
 function gerar() {
   if (!$('empresa').value || !$('mes').value) return vazio('Escolha o mês e a empresa', 'O relatório mostra a frequência de cada aluno da empresa no mês.');
-  carregarEm($('relatorio'), () => api(`relatorio?mes=${$('mes').value}&empresa=${$('empresa').value}`), d => {
+  carregarEm($('relatorio'), () => api(`relatorio?mes=${$('mes').value}&empresa=${$('empresa').value}${$('turma').value ? '&turma=' + $('turma').value : ''}`), d => {
     dados = d;
     const total = d.aulas.length;
-    if (!d.alunos.length) return vazio('Nenhum aluno nesta empresa', 'Ligue os alunos à empresa na tela de alunos.', '<a href="/alunos.html">Ir para alunos</a>');
-    const media = Math.round(d.alunos.reduce((s, a) => s + pct(a.presencas, total), 0) / d.alunos.length);
+    if (!d.alunos.length) return vazio(d.turma ? 'Nenhum aluno nesta turma' : 'Nenhum aluno nesta empresa', 'Ligue os alunos à empresa na tela de alunos.', '<a href="/alunos.html">Ir para alunos</a>');
+    const media = Math.round(d.alunos.reduce((s, a) => s + pct(a.presencas, a.aulas), 0) / d.alunos.length);
     $('relatorio').innerHTML = `
       <div class="doc-cabeca">
         <div><h1 style="font-size:20px">Relatório de frequência</h1>
-        <div class="muted">${esc(d.empresa.nome)}${d.empresa.cnpj ? ' · CNPJ ' + fmtCnpj(d.empresa.cnpj) : ''} · ${nomeMes(d.mes)}</div></div>
+        <div class="muted">${esc(d.empresa.nome)}${d.empresa.cnpj ? ' · CNPJ ' + fmtCnpj(d.empresa.cnpj) : ''}${d.turma ? ' · Turma ' + esc(d.turma) : ''} · ${nomeMes(d.mes)}</div></div>
         <img src="/img/logo.png" alt="Presença Facial" width="640" height="486">
       </div>
       <div class="resumo"><div><b>${total}</b><span class="muted">aulas no mês</span></div><div><b>${d.alunos.length}</b><span class="muted">alunos</span></div><div><b>${media}%</b><span class="muted">frequência média</span></div></div>
       ${total ? '' : '<p class="muted">Nenhuma aula desta empresa teve chamada neste mês.</p>'}
       <div class="rolagem"><table class="tabela">
-        <thead><tr><th>Aluno</th><th>CPF</th><th class="num">Presenças</th><th class="num">Faltas</th><th class="num">Frequência</th></tr></thead>
-        <tbody>${d.alunos.map(a => { const f = pct(a.presencas, total); return `<tr><td>${esc(a.nome)}</td><td>${a.cpf ? fmtCpf(a.cpf) : '—'}</td><td class="num">${a.presencas}</td><td class="num">${total - a.presencas}</td><td class="num${total && f < 75 ? ' baixa' : ''}">${total ? f + '%' : '—'}</td></tr>`; }).join('')}</tbody>
+        <thead><tr><th>Aluno</th><th>CPF</th><th>Turma</th><th class="num">Presenças</th><th class="num">Faltas</th><th class="num">Frequência</th></tr></thead>
+        <tbody>${d.alunos.map(a => { const f = pct(a.presencas, a.aulas); return `<tr><td>${esc(a.nome)}</td><td>${a.cpf ? fmtCpf(a.cpf) : '—'}</td><td>${esc(a.turma) || '—'}</td><td class="num">${a.presencas}</td><td class="num">${a.aulas - a.presencas}</td><td class="num${a.aulas && f < 75 ? ' baixa' : ''}">${a.aulas ? f + '%' : '—'}</td></tr>`; }).join('')}</tbody>
       </table></div>
-      ${total ? `<h2 style="font-size:15px;margin:20px 0 6px">Aulas realizadas</h2><ul class="aulas-lista">${d.aulas.map(a => `<li>${a.data.slice(8)}/${a.data.slice(5, 7)} · ${esc(a.hora)} · ${esc(a.nome)}</li>`).join('')}</ul>` : ''}
-      <p class="muted" style="margin-top:16px">Frequência = presenças ÷ aulas da empresa que tiveram chamada no mês. Abaixo de 75% aparece em vermelho.</p>`;
+      ${total ? `<h2 style="font-size:15px;margin:20px 0 6px">Aulas realizadas</h2><ul class="aulas-lista">${d.aulas.map(a => `<li>${a.data.slice(8)}/${a.data.slice(5, 7)} · ${esc(a.hora)} · ${esc(a.nome)}${a.turma ? ' · ' + esc(a.turma) : ''}</li>`).join('')}</ul>` : ''}
+      <p class="muted" style="margin-top:16px">Frequência = presenças ÷ aulas que tiveram chamada no mês (aulas da turma do aluno e aulas sem turma; aluno sem turma conta todas). Abaixo de 75% aparece em vermelho.</p>`;
     $('btnImprimir').disabled = $('btnCsv').disabled = false;
   }, '<div class="sk" style="height:260px"></div>');
 }
 
 $('btnImprimir').onclick = () => print();
 $('btnCsv').onclick = () => {
-  const t = dados.aulas.length, linhas = dados.alunos.map(a => `"${a.nome.replace(/"/g, '""')}";${a.cpf ? fmtCpf(a.cpf) : ''};${a.presencas};${t - a.presencas};${t ? pct(a.presencas, t) + '%' : ''}`);
-  const csv = `﻿Empresa;"${dados.empresa.nome.replace(/"/g, '""')}"\nMês;${nomeMes(dados.mes)}\nAulas no mês;${t}\n\nAluno;CPF;Presenças;Faltas;Frequência\n` + linhas.join('\n');
+  const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`, t = dados.aulas.length;
+  const linhas = dados.alunos.map(a => `${q(a.nome)};${a.cpf ? fmtCpf(a.cpf) : ''};${q(a.turma)};${a.presencas};${a.aulas - a.presencas};${a.aulas ? pct(a.presencas, a.aulas) + '%' : ''}`);
+  const csv = `﻿Empresa;"${dados.empresa.nome.replace(/"/g, '""')}"\n${dados.turma ? 'Turma;' + q(dados.turma) + '\n' : ''}Mês;${nomeMes(dados.mes)}\nAulas no mês;${t}\n\nAluno;CPF;Turma;Presenças;Faltas;Frequência\n` + linhas.join('\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
-  a.download = `frequencia-${dados.empresa.nome.normalize('NFD').replace(/[^\w]+/g, '-').toLowerCase()}-${dados.mes}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  const slug = t => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w]+/g, '-').toLowerCase();
+  a.download = `frequencia-${slug(dados.empresa.nome)}${dados.turma ? '-' + slug(dados.turma) : ''}-${dados.mes}.csv`; a.click(); URL.revokeObjectURL(a.href);
 };
-$('mes').onchange = $('empresa').onchange = gerar;
+$('mes').onchange = $('turma').onchange = gerar;
+$('empresa').onchange = () => { opcoesTurma(turmas, $('turma'), $('empresa').value, '', 'Todas as turmas'); gerar(); };
 
-api('empresas').then(es => {
+Promise.all([api('empresas'), api('turmas')]).then(([es, ts]) => {
+  turmas = ts;
   $('empresa').append(new Option(es.length ? 'Escolha a empresa' : 'Nenhuma empresa cadastrada', ''));
   es.forEach(e => $('empresa').append(new Option(e.nome, e.id)));
   if (es.length === 1) $('empresa').value = es[0].id;
+  opcoesTurma(turmas, $('turma'), $('empresa').value, '', 'Todas as turmas');
   if (!es.length) return vazio('Nenhuma empresa cadastrada', 'Cadastre as empresas e ligue os alunos a elas para gerar o relatório.', '<a href="/empresas.html">Cadastrar empresa</a>');
   gerar();
 }).catch(e => vazio('Não foi possível carregar', e.message));

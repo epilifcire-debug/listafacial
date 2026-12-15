@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Turmas — Presença Facial</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#0e2142">
+<link rel="icon" href="/img/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/img/apple-touch-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/estilo.css">
+<script src="onda.js"></script>
+<script src="pwa.js" defer></script>
+<style>
+  main { width: 100%; max-width: 1100px; margin: 0 auto; padding: 16px; }
+  .novo { margin-bottom: 20px; }
+  .novo h2 { font-size: 16px; margin-bottom: 12px; }
+  .campos { display: grid; gap: 12px; grid-template-columns: 1fr; }
+  .cabeca { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+  .cabeca h1 { font-size: 20px; margin-right: auto; }
+  #status { font-size: 14px; color: var(--muted); min-height: 1.5em; margin: 0 0 8px; }
+  .lista { display: grid; gap: 12px; }
+  .item { background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; padding: 14px 16px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .item .txt { flex: 1 1 240px; min-width: 0; }
+  .item .titulo { font-weight: 600; overflow-wrap: anywhere; }
+  .item .acoes { display: flex; gap: 6px; }
+  .item form { flex: 1 1 100%; display: grid; gap: 4px; }
+  .item .sk, .item.sk { height: 64px; border: 0; }
+  @media (min-width: 760px) { .campos { grid-template-columns: 2fr 2fr auto; align-items: start; } .campos .enviar { padding-top: 28px; } }
+  .cabeca select { width: auto; min-width: 200px; }
+</style>
+</head>
+<body>
+<script>ondaRevelar()</script>
+<header class="topo">
+  <a href="/" class="marca"><img src="/img/marca.png" alt="" width="36" height="36"><span>Presença Facial</span></a>
+  <span id="quem"></span>
+  <nav aria-label="Principal"><a href="/">Chamada</a><a href="/alunos.html">Alunos</a><a href="/turmas.html" aria-current="page">Turmas</a><a href="/aulas.html">Aulas</a><a href="/empresas.html">Empresas</a><a href="/relatorio.html">Relatório</a></nav>
+  <button id="sair">Sair</button>
+</header>
+<main>
+  <section class="painel novo">
+    <h2>Nova turma</h2>
+    <form id="formNovo" class="campos" novalidate>
+      <div><label for="nNome">Nome da turma</label><input type="text" id="nNome" autocomplete="off" placeholder="Ex.: Turma da manhã" aria-describedby="eNome"><p class="erro-campo" id="eNome"></p></div>
+      <div><label for="nEmpresa">Empresa</label><select id="nEmpresa" aria-describedby="eEmpresa"></select><p class="erro-campo" id="eEmpresa"></p></div>
+      <div class="enviar"><button class="primario" id="btnNovo">Cadastrar turma</button></div>
+    </form>
+    <p class="muted">A turma é opcional. Ligue alunos e aulas à turma; no relatório, cada aluno conta as aulas da sua turma e as aulas sem turma.</p>
+  </section>
+  <div class="cabeca">
+    <h1>Turmas (<span id="qtd">…</span>)</h1>
+    <label for="filtroEmpresa" class="sr">Filtrar por empresa</label>
+    <select id="filtroEmpresa"><option value="">Todas as empresas</option></select>
+  </div>
+  <p id="status" role="status"></p>
+  <div class="lista" id="lista" aria-busy="true"></div>
+</main>
+<footer class="assinatura"><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a><span class="versao">v__VERSAO__</span></footer>
+<script src="comum.js"></script>
+<script>
+let turmas = [], empresas = [], editando = null;
+const nomeEmpresa = id => (empresas.find(e => e.id === id) || {}).nome || '';
+const REGRAS = { nome: v => v.trim() ? '' : 'Digite o nome da turma.', empresa: v => v ? '' : 'Escolha a empresa da turma.' };
+const ordenar = () => turmas.sort((x, y) => nomeEmpresa(x.empresa_id).localeCompare(nomeEmpresa(y.empresa_id)) || x.nome.localeCompare(y.nome));
+
+let novo;
+$('formNovo').onsubmit = async e => {
+  e.preventDefault(); $('btnNovo').disabled = true;
+  const ok = await salvarCampos(novo, async () => {
+    const t = await api('turmas', { method: 'POST', body: JSON.stringify({ nome: $('nNome').value, empresa_id: $('nEmpresa').value }) });
+    turmas.push({ ...t, alunos: 0 }); ordenar(); $('status').textContent = `Turma ${t.nome} cadastrada.`;
+  }, msg => /^(Escolha a empresa|Empresa)/.test(msg) ? novo[1] : novo[0]);
+  $('btnNovo').disabled = false;
+  if (ok) { const emp = $('nEmpresa').value; $('formNovo').reset(); $('nEmpresa').value = emp; render(); $('nNome').focus(); }
+};
+
+function render() {
+  const filtro = $('filtroEmpresa').value, lista = $('lista');
+  const visiveis = turmas.filter(t => !filtro || t.empresa_id === filtro);
+  $('qtd').textContent = turmas.length;
+  lista.innerHTML = '';
+  if (!visiveis.length) {
+    lista.innerHTML = !turmas.length
+      ? '<div class="vazio"><h3>Nenhuma turma cadastrada</h3><p>Turma é opcional. Cadastre se quiser separar os alunos de uma empresa em grupos.</p><button type="button" id="irNovo">Cadastrar turma</button></div>'
+      : '<div class="vazio"><h3>Nenhuma turma desta empresa</h3><p>Escolha outra empresa ou cadastre uma turma para ela.</p><button type="button" id="irNovo">Ver todas</button></div>';
+    $('irNovo').onclick = () => { if (turmas.length) { $('filtroEmpresa').value = ''; render(); } else $('nNome').focus(); };
+    return;
+  }
+  visiveis.forEach(t => {
+    const item = document.createElement('div'); item.className = 'item';
+    const acoes = document.createElement('div'); acoes.className = 'acoes';
+    if (editando === t.id) {
+      const form = document.createElement('form'); form.noValidate = true;
+      form.innerHTML = `<label for="nome-${t.id}">Nome da turma</label><input type="text" id="nome-${t.id}" autocomplete="off"><p class="erro-campo"></p><p class="muted" style="margin:0"></p>`;
+      const inp = form.querySelector('input'); inp.value = t.nome;
+      form.querySelector('.muted').textContent = `Empresa: ${nomeEmpresa(t.empresa_id)} (não muda depois de criada)`;
+      const cs = [campo(inp, form.querySelector('.erro-campo'), REGRAS.nome)];
+      const salvar = async () => {
+        const ok = await salvarCampos(cs, async () => { Object.assign(t, await api('turmas/' + t.id, { method: 'PATCH', body: JSON.stringify({ nome: inp.value, empresa_id: t.empresa_id }) })); });
+        if (ok) { editando = null; ordenar(); render(); $('status').textContent = 'Turma alterada.'; }
+      };
+      form.onsubmit = e => { e.preventDefault(); salvar(); };
+      form.onkeydown = e => { if (e.key === 'Escape') { editando = null; render(); } };
+      acoes.append(botao('Cancelar', () => { editando = null; render(); }), botao('Salvar', salvar, 'primario'));
+      item.append(form, acoes); lista.append(item); inp.focus();
+      return;
+    }
+    const txt = document.createElement('div'); txt.className = 'txt';
+    txt.innerHTML = '<div class="titulo"></div><div class="muted"></div>';
+    txt.children[0].textContent = t.nome;
+    txt.children[1].textContent = `${nomeEmpresa(t.empresa_id)} · ${t.alunos} aluno(s)`;
+    acoes.append(botao('Editar', () => { editando = t.id; render(); }), botao('Excluir', async () => {
+      if (!await confirmar(`Excluir a turma ${t.nome}?`, 'A turma será apagada. Os alunos e as aulas dela continuam cadastrados, mas ficam sem turma.', 'Excluir turma')) return;
+      try { await api('turmas/' + t.id, { method: 'DELETE' }); turmas = turmas.filter(x => x.id !== t.id); render(); $('status').textContent = 'Turma excluída.'; }
+      catch (e) { $('status').textContent = 'Não excluiu: ' + e.message; }
+    }, 'perigo'));
+    item.append(txt, acoes); lista.append(item);
+  });
+}
+
+$('filtroEmpresa').onchange = render;
+carregarEm($('lista'), () => Promise.all([api('turmas'), api('empresas')]), ([t, e]) => {
+  turmas = t; empresas = e; ordenar();
+  $('nEmpresa').append(new Option(empresas.length ? 'Escolha a empresa' : 'Cadastre uma empresa primeiro', ''));
+  empresas.forEach(x => { $('nEmpresa').append(new Option(x.nome, x.id)); $('filtroEmpresa').append(new Option(x.nome, x.id)); });
+  if (empresas.length === 1) $('nEmpresa').value = empresas[0].id;
+  if (!empresas.length) $('eEmpresa').innerHTML = 'Nenhuma empresa cadastrada. <a href="/empresas.html">Cadastrar empresa</a>';
+  novo = [campo($('nNome'), $('eNome'), REGRAS.nome), campo($('nEmpresa'), $('eEmpresa'), REGRAS.empresa)];
+  render();
+}, '<div class="item sk"></div>'.repeat(3));
+</script>
+</body>
+</html>

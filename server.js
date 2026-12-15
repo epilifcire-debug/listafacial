@@ -3,7 +3,7 @@ const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
-const { dadosAluno, dadosEmpresa, dadosAula, UUID } = require('./validar');
+const { dadosAluno, dadosEmpresa, dadosAula, dadosTurma, UUID } = require('./validar');
 const { Pool } = require('pg');
 
 const ROOT = __dirname;
@@ -23,8 +23,8 @@ const TZ = "'America/Sao_Paulo'";
 const SEM_AULA = '00000000-0000-0000-0000-000000000000'; // presença registrada sem aula escolhida
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.css': 'text/css; charset=utf-8' };
-const PERMITIDOS = /^\/(index\.html|alunos\.html|empresas\.html|aulas\.html|relatorio\.html|comum\.js|login\.html|erro\.html|estilo\.css|onda\.js|pwa\.js|sw\.js|manifest\.webmanifest|face-api\.js|(model|img)\/[\w.-]+)$/;
-const PAGINAS_PROTEGIDAS = ['/index.html', '/alunos.html', '/empresas.html', '/aulas.html', '/relatorio.html']; // só os arquivos do app, nada de server.js/.git
+const PERMITIDOS = /^\/(index\.html|alunos\.html|empresas\.html|aulas\.html|turmas\.html|relatorio\.html|comum\.js|login\.html|erro\.html|estilo\.css|onda\.js|pwa\.js|sw\.js|manifest\.webmanifest|face-api\.js|(model|img)\/[\w.-]+)$/;
+const PAGINAS_PROTEGIDAS = ['/index.html', '/alunos.html', '/empresas.html', '/aulas.html', '/turmas.html', '/relatorio.html']; // só os arquivos do app, nada de server.js/.git
 
 async function criarTabelas() {
   await db.query(`
@@ -65,6 +65,16 @@ async function criarTabelas() {
       criado_em timestamptz NOT NULL DEFAULT now()
     );
     ALTER TABLE presenca.alunos ADD COLUMN IF NOT EXISTS empresa_id uuid REFERENCES presenca.empresas(id);
+    CREATE TABLE IF NOT EXISTS presenca.turmas (
+      id uuid PRIMARY KEY,
+      nome text NOT NULL,
+      empresa_id uuid NOT NULL REFERENCES presenca.empresas(id),
+      criado_em timestamptz NOT NULL DEFAULT now()
+    );
+    CREATE UNIQUE INDEX IF NOT EXISTS turmas_nome ON presenca.turmas (empresa_id, lower(nome));
+    -- turma é opcional no aluno e na aula; excluir a turma só desfaz a ligação
+    ALTER TABLE presenca.alunos ADD COLUMN IF NOT EXISTS turma_id uuid REFERENCES presenca.turmas(id) ON DELETE SET NULL;
+    ALTER TABLE presenca.aulas ADD COLUMN IF NOT EXISTS turma_id uuid REFERENCES presenca.turmas(id) ON DELETE SET NULL;
     ALTER TABLE presenca.presencas ADD COLUMN IF NOT EXISTS aula_id uuid REFERENCES presenca.aulas(id);
     -- 1 presença por aluno por dia e por aula (antes era só por dia)
     ALTER TABLE presenca.presencas DROP CONSTRAINT IF EXISTS presencas_aluno_id_data_key;
@@ -76,9 +86,17 @@ const CADASTROS = {
   empresas: { valida: dadosEmpresa, campos: ['nome', 'cnpj', 'responsavel'], ordem: 'nome',
     extra: ', (SELECT count(*) FROM presenca.alunos a WHERE a.empresa_id = empresas.id)::int alunos',
     repetido: 'Este CNPJ já está cadastrado.', emUso: 'A empresa tem alunos ou aulas. Mude-os de empresa antes de excluir.' },
-  aulas: { valida: dadosAula, campos: ['nome', 'empresa_id', 'dias', 'hora', 'ativa'], ordem: 'ativa DESC, hora, nome',
+  turmas: { valida: dadosTurma, campos: ['nome', 'empresa_id'], editaveis: ['nome'], ordem: 'nome',
+    extra: ', (SELECT count(*) FROM presenca.alunos a WHERE a.turma_id = turmas.id)::int alunos',
+    repetido: 'Já existe uma turma com esse nome nesta empresa.', emUso: '' },
+  aulas: { valida: dadosAula, campos: ['nome', 'empresa_id', 'turma_id', 'dias', 'hora', 'ativa'], ordem: 'ativa DESC, hora, nome',
     repetido: 'Aula repetida.', emUso: 'Esta aula já tem presenças registradas. Marque como encerrada em vez de excluir.' },
 };
+// A turma escolhida precisa ser da mesma empresa do aluno ou da aula.
+const turmaDaEmpresa = async d => !d.turma_id ||
+  (await db.query('SELECT 1 FROM presenca.turmas WHERE id = $1 AND empresa_id = $2', [d.turma_id, d.empresa_id])).rowCount > 0;
+const ERRO_TURMA = { erro: 'A turma escolhida não é desta empresa.' };
+
 async function cadastro(req, res, recurso, id) {
   const t = CADASTROS[recurso], m = req.method, cols = t.campos.join(', ');
   try {
@@ -90,14 +108,16 @@ async function cadastro(req, res, recurso, id) {
     if ((m === 'POST' && !id) || (m === 'PATCH' && id)) {
       const d = t.valida(await lerCorpo(req));
       if (d.erro) return json(res, 400, d);
+      if (!await turmaDaEmpresa(d)) return json(res, 400, ERRO_TURMA);
       const vals = t.campos.map(c => d[c]);
       if (m === 'POST') {
         const novo = { id: crypto.randomUUID(), ...d };
         await db.query(`INSERT INTO presenca.${recurso} (id, ${cols}) VALUES ($1, ${t.campos.map((_, i) => '$' + (i + 2))})`, [novo.id, ...vals]);
         return json(res, 201, novo);
       }
-      const r = await db.query(`UPDATE presenca.${recurso} SET ${t.campos.map((c, i) => `${c} = $${i + 2}`)} WHERE id = $1`, [id, ...vals]);
-      return r.rowCount ? json(res, 200, { id, ...d }) : json(res, 404, { erro: 'Não encontrado' });
+      const ed = t.editaveis || t.campos;
+      const r = await db.query(`UPDATE presenca.${recurso} SET ${ed.map((c, i) => `${c} = $${i + 2}`)} WHERE id = $1 RETURNING id, ${cols}`, [id, ...ed.map(c => d[c])]);
+      return r.rowCount ? json(res, 200, r.rows[0]) : json(res, 404, { erro: 'Não encontrado' });
     }
   } catch (e) {
     if (e.code === '23505') return json(res, 409, { erro: t.repetido });
@@ -150,7 +170,7 @@ async function api(req, res, url) {
   if (Object.hasOwn(CADASTROS, recurso)) return cadastro(req, res, recurso, id);
 
   if (recurso === 'alunos' && m === 'GET' && !id) {
-    const r = await db.query('SELECT id, nome, cpf, celular, empresa_id, descritores FROM presenca.alunos ORDER BY nome');
+    const r = await db.query('SELECT id, nome, cpf, celular, empresa_id, turma_id, descritores FROM presenca.alunos ORDER BY nome');
     return json(res, 200, r.rows);
   }
   if (recurso === 'alunos' && m === 'GET' && sub === 'foto') {
@@ -163,8 +183,9 @@ async function api(req, res, url) {
   if (recurso === 'alunos' && m === 'PATCH' && id && !sub) {
     const d = dadosAluno(await lerCorpo(req));
     if (d.erro) return json(res, 400, d);
+    if (!await turmaDaEmpresa(d)) return json(res, 400, ERRO_TURMA);
     try {
-      const r = await db.query('UPDATE presenca.alunos SET nome = $2, cpf = $3, celular = $4, empresa_id = $5 WHERE id = $1', [id, d.nome, d.cpf, d.celular, d.empresa_id]);
+      const r = await db.query('UPDATE presenca.alunos SET nome = $2, cpf = $3, celular = $4, empresa_id = $5, turma_id = $6 WHERE id = $1', [id, d.nome, d.cpf, d.celular, d.empresa_id, d.turma_id]);
       if (!r.rowCount) return json(res, 404, { erro: 'Não encontrado' });
     } catch (e) {
       if (e.code === '23505') return json(res, 409, { erro: 'Este CPF já está cadastrado em outro aluno.' });
@@ -185,9 +206,10 @@ async function api(req, res, url) {
   if (recurso === 'alunos' && m === 'POST' && !id) {
     const d = dadosAluno(await lerCorpo(req));
     if (d.erro) return json(res, 400, d);
+    if (!await turmaDaEmpresa(d)) return json(res, 400, ERRO_TURMA);
     const novo = { id: crypto.randomUUID(), ...d, descritores: null };
     try {
-      await db.query('INSERT INTO presenca.alunos (id, nome, cpf, celular, empresa_id) VALUES ($1, $2, $3, $4, $5)', [novo.id, d.nome, d.cpf, d.celular, d.empresa_id]);
+      await db.query('INSERT INTO presenca.alunos (id, nome, cpf, celular, empresa_id, turma_id) VALUES ($1, $2, $3, $4, $5, $6)', [novo.id, d.nome, d.cpf, d.celular, d.empresa_id, d.turma_id]);
     } catch (e) {
       if (e.code === '23505') return json(res, 409, { erro: 'Este CPF já está cadastrado.' });
       if (e.code === '23503') return json(res, 409, { erro: 'Empresa não encontrada. Recarregue a página.' });
@@ -222,23 +244,33 @@ async function api(req, res, url) {
     } catch (e) { if (e.code === '23503') return json(res, 409, { erro: 'Aula não encontrada. Recarregue a página.' }); throw e; }
   }
   if (recurso === 'relatorio' && m === 'GET') {
-    // Frequência do mês por empresa: aulas realizadas = dias em que cada aula da empresa teve presença.
-    const q = new URL(req.url, 'http://x').searchParams, mes = q.get('mes'), empresa = q.get('empresa');
+    // Frequência do mês por empresa (e turma, se escolhida): aulas realizadas = dias em que cada aula teve presença.
+    // Aluno com turma conta as aulas da turma dele e as aulas sem turma; aluno sem turma conta todas as aulas da empresa.
+    const q = new URL(req.url, 'http://x').searchParams, mes = q.get('mes'), empresa = q.get('empresa'), turma = q.get('turma') || null;
     if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(mes || '') || !UUID.test(empresa || '')) return json(res, 400, { erro: 'Escolha o mês e a empresa.' });
+    if (turma && !UUID.test(turma)) return json(res, 400, { erro: 'Turma inválida.' });
     const e = (await db.query('SELECT nome, cnpj, responsavel FROM presenca.empresas WHERE id = $1', [empresa])).rows[0];
     if (!e) return json(res, 404, { erro: 'Empresa não encontrada.' });
-    const periodo = `p.data >= ($2 || '-01')::date AND p.data < ($2 || '-01')::date + interval '1 month'`;
-    const aulas = (await db.query(`
-      SELECT DISTINCT p.aula_id, to_char(p.data, 'YYYY-MM-DD') data, a.nome, a.hora
+    const realizadas = `SELECT DISTINCT p.aula_id, p.data, a.turma_id, a.nome, a.hora
       FROM presenca.presencas p JOIN presenca.aulas a ON a.id = p.aula_id
-      WHERE a.empresa_id = $1 AND ${periodo} ORDER BY data, a.hora`, [empresa, mes])).rows;
+      WHERE a.empresa_id = $1 AND p.data >= ($2 || '-01')::date AND p.data < ($2 || '-01')::date + interval '1 month'`;
+    const daTurma = (r, tid) => `(${tid} IS NULL OR ${r}.turma_id IS NULL OR ${r}.turma_id = ${tid})`;
+    const aulas = (await db.query(`
+      SELECT to_char(r.data, 'YYYY-MM-DD') data, r.nome, r.hora, t.nome turma
+      FROM (${realizadas}) r LEFT JOIN presenca.turmas t ON t.id = r.turma_id
+      WHERE ${daTurma('r', '$3::uuid')} ORDER BY r.data, r.hora`, [empresa, mes, turma])).rows;
     const alunos = (await db.query(`
-      SELECT al.nome, al.cpf, count(p.id)::int presencas
-      FROM presenca.alunos al
-      LEFT JOIN presenca.presencas p ON p.aluno_id = al.id AND ${periodo}
-        AND p.aula_id IN (SELECT id FROM presenca.aulas WHERE empresa_id = $1)
-      WHERE al.empresa_id = $1 GROUP BY al.id ORDER BY al.nome`, [empresa, mes])).rows;
-    return json(res, 200, { empresa: e, mes, aulas, alunos });
+      WITH r AS (${realizadas})
+      SELECT al.nome, al.cpf, t.nome turma,
+        (SELECT count(*) FROM r WHERE ${daTurma('r', 'al.turma_id')})::int aulas,
+        (SELECT count(*) FROM presenca.presencas p JOIN r ON r.aula_id = p.aula_id AND r.data = p.data
+          WHERE p.aluno_id = al.id AND ${daTurma('r', 'al.turma_id')})::int presencas
+      FROM presenca.alunos al LEFT JOIN presenca.turmas t ON t.id = al.turma_id
+      WHERE al.empresa_id = $1 AND ($3::uuid IS NULL OR al.turma_id = $3)
+      ORDER BY t.nome NULLS LAST, al.nome`, [empresa, mes, turma])).rows;
+    const tNome = turma ? (await db.query('SELECT nome FROM presenca.turmas WHERE id = $1 AND empresa_id = $2', [turma, empresa])).rows[0]?.nome : null;
+    if (turma && !tNome) return json(res, 404, { erro: 'Turma não encontrada nesta empresa.' });
+    return json(res, 200, { empresa: e, mes, turma: tNome, aulas, alunos });
   }
   json(res, 404, { erro: 'Não encontrado' });
 }

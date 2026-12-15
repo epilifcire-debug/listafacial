@@ -58,6 +58,18 @@ function carregarEm(el, promessa, ok, esqueleto) {
   }).finally(() => { clearTimeout(sk); el.removeAttribute('aria-busy'); });
 }
 
-// Cabeçalho: quem está logado e botão Sair.
+// Cabeçalho: quem está logado, botão Sair e, no celular, o menu já rolado até a tela atual.
+const atual = document.querySelector('.topo nav [aria-current]');
+if (atual) atual.parentElement.scrollLeft = atual.offsetLeft - 40;
 $('sair').onclick = async () => { await fetch('/api/logout', { method: 'POST' }); ondaIr('/login.html'); };
 api('eu').then(u => { $('quem').textContent = `${u.usuario} · ${u.papel}`; }).catch(() => {});
+
+// turmas da empresa escolhida (turma é opcional)
+function opcoesTurma(turmas, sel, empresaId, atual, vazio = 'Sem turma') {
+  const lista = turmas.filter(t => t.empresa_id === empresaId);
+  sel.innerHTML = '';
+  sel.append(new Option(!empresaId ? 'Escolha a empresa antes' : lista.length ? vazio : 'Empresa sem turmas', ''));
+  lista.forEach(t => sel.append(new Option(t.nome, t.id)));
+  sel.value = lista.some(t => t.id === atual) ? atual : '';
+  sel.disabled = !lista.length;
+}

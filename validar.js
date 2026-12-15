@@ -12,17 +12,19 @@ function cpfValido(c) {
 }
 
 // Devolve { nome, cpf, celular } limpos, ou { erro } com a mensagem para o admin.
-function dadosAluno({ nome, cpf, celular, empresa_id } = {}) {
+function dadosAluno({ nome, cpf, celular, empresa_id, turma_id = null } = {}) {
   nome = typeof nome === 'string' ? nome.trim().replace(/\s+/g, ' ') : '';
   cpf = soDigitos(cpf); celular = soDigitos(celular);
   if (!/\S+ \S+/.test(nome) || nome.length > 100) return { erro: 'Digite o nome completo (nome e sobrenome).' };
   if (!cpfValido(cpf)) return { erro: 'CPF inválido. Confira os 11 números.' };
   if (!/^[1-9]{2}9?\d{8}$/.test(celular)) return { erro: 'Celular inválido. Use DDD + número.' };
   if (!UUID.test(String(empresa_id))) return { erro: 'Escolha a empresa do aluno.' };
-  return { nome, cpf, celular, empresa_id };
+  if (!turmaOk(turma_id)) return { erro: 'Turma inválida.' };
+  return { nome, cpf, celular, empresa_id, turma_id: turma_id || null };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const turmaOk = t => t === null || t === undefined || t === '' || UUID.test(String(t)); // turma é opcional
 const texto = v => typeof v === 'string' ? v.trim().replace(/\s+/g, ' ') : '';
 
 function cnpjValido(c) {
@@ -41,13 +43,22 @@ function dadosEmpresa({ nome, cnpj, responsavel } = {}) {
 }
 
 // Aula: nome, empresa, dias da semana (0 = domingo ... 6 = sábado) e horário.
-function dadosAula({ nome, empresa_id, dias, hora, ativa = true } = {}) {
+function dadosAula({ nome, empresa_id, turma_id = null, dias, hora, ativa = true } = {}) {
   nome = texto(nome);
   if (nome.length < 2 || nome.length > 60) return { erro: 'Digite o nome da aula.' };
   if (!UUID.test(String(empresa_id))) return { erro: 'Escolha a empresa da aula.' };
   if (!Array.isArray(dias) || !dias.length || !dias.every(d => Number.isInteger(d) && d >= 0 && d <= 6)) return { erro: 'Escolha pelo menos um dia da semana.' };
   if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(String(hora))) return { erro: 'Horário inválido. Use HH:MM.' };
-  return { nome, empresa_id, dias: [...new Set(dias)].sort(), hora, ativa: ativa !== false };
+  if (!turmaOk(turma_id)) return { erro: 'Turma inválida.' };
+  return { nome, empresa_id, turma_id: turma_id || null, dias: [...new Set(dias)].sort(), hora, ativa: ativa !== false };
 }
 
-module.exports = { cpfValido, dadosAluno, cnpjValido, dadosEmpresa, dadosAula, UUID };
+// Turma: nome e empresa (a empresa não muda depois de criada).
+function dadosTurma({ nome, empresa_id } = {}) {
+  nome = texto(nome);
+  if (nome.length < 1 || nome.length > 60) return { erro: 'Digite o nome da turma.' };
+  if (!UUID.test(String(empresa_id))) return { erro: 'Escolha a empresa da turma.' };
+  return { nome, empresa_id };
+}
+
+module.exports = { cpfValido, dadosAluno, cnpjValido, dadosEmpresa, dadosAula, dadosTurma, UUID };

@@ -41,7 +41,7 @@
 <header class="topo">
   <a href="/" class="marca"><img src="/img/marca.png" alt="" width="36" height="36"><span>Presença Facial</span></a>
   <span id="quem"></span>
-  <nav aria-label="Principal"><a href="/" aria-current="page">Chamada</a><a href="/alunos.html">Alunos</a><a href="/aulas.html">Aulas</a><a href="/empresas.html">Empresas</a><a href="/relatorio.html">Relatório</a></nav>
+  <nav aria-label="Principal"><a href="/" aria-current="page">Chamada</a><a href="/alunos.html">Alunos</a><a href="/turmas.html">Turmas</a><a href="/aulas.html">Aulas</a><a href="/empresas.html">Empresas</a><a href="/relatorio.html">Relatório</a></nav>
   <button id="sair">Sair</button>
 </header>
 <main>
@@ -112,7 +112,7 @@ function montarAulas(aulas) {
   for (const [rotulo, lista] of [['Hoje', deHoje], ['Outros dias', ativas.filter(a => !a.dias.includes(dia))]]) {
     if (!lista.length) continue;
     const g = document.createElement('optgroup'); g.label = rotulo;
-    lista.forEach(a => g.append(new Option(`${a.hora} · ${a.nome} · ${a.empresa}`, a.id)));
+    lista.forEach(a => g.append(new Option(`${a.hora} · ${a.nome} · ${a.empresa}${a.turma ? ' · ' + a.turma : ''}`, a.id)));
     sel.append(g);
   }
   const perto = deHoje.map(a => [Math.abs(min(a.hora) - min(agora)), a]).sort((x, y) => x[0] - y[0])[0];
@@ -267,9 +267,9 @@ $('btnCsvTudo').onclick = async () => baixar('presenca-completa.csv', csv(await 
 (async () => {
   $('dia').value = hoje();
   try {
-    const [al, aulas, empresas] = await Promise.all([api('alunos'), api('aulas'), api('empresas')]);
+    const [al, aulas, empresas, turmas] = await Promise.all([api('alunos'), api('aulas'), api('empresas'), api('turmas')]);
     alunos = al;
-    montarAulas(aulas.map(a => ({ ...a, empresa: (empresas.find(e => e.id === a.empresa_id) || {}).nome || '' })));
+    montarAulas(aulas.map(a => ({ ...a, empresa: (empresas.find(e => e.id === a.empresa_id) || {}).nome || '', turma: (turmas.find(t => t.id === a.turma_id) || {}).nome })));
     await carregarPresencas();
   } catch (e) { return status('Não consegui carregar os dados: ' + e.message + '. Recarregue a página.'); }
   try {
