@@ -1,6 +1,6 @@
 {
   "name": "listafacial",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "private": true,
   "description": "Lista de presença com reconhecimento facial",
   "main": "server.js",

@@ -32,6 +32,8 @@
   .filtros { display: flex; gap: 12px; flex-wrap: wrap; align-items: end; margin-bottom: 16px; }
   .filtros > div { flex: 1 1 200px; }
   #mesAno { flex: 0 0 96px; }
+  .sede { font-size: 15px; margin: 2px 0; }
+  .sede b { font-weight: 600; color: var(--destaque, #1576ad); }
   .filtros > div:first-child { flex-basis: 300px; }
   .resumo { display: flex; gap: 24px; flex-wrap: wrap; margin: 4px 0 16px; }
   .resumo b { display: block; font-family: var(--titulo); font-weight: 600; font-size: 28px; line-height: 1.1; }
@@ -116,18 +118,19 @@ function porTurma(d) {
 
 function folha(d, g, varias) {
   const total = g.aulas.length, media = Math.round(g.alunos.reduce((s, a) => s + pct(a.presencas, a.aulas), 0) / g.alunos.length);
-  const turma = g.turma ? ' · Turma ' + esc(g.turma) : varias ? ' · Sem turma' : '';
+  const sede = g.turma ? esc(g.turma) : varias ? 'Sem turma' : ''; // cada turma é uma sede da empresa
   return `<section class="folha">
       <div class="doc-cabeca">
         <div><h1 style="font-size:20px">Relatório de frequência</h1>
-        <div class="muted">${esc(d.empresa.nome)}${d.empresa.cnpj ? ' · CNPJ ' + fmtCnpj(d.empresa.cnpj) : ''}${turma} · ${nomeMes(d.mes)}</div></div>
+        ${sede ? `<div class="sede">Turma (sede): <b>${sede}</b></div>` : ''}
+        <div class="muted">${esc(d.empresa.nome)}${d.empresa.cnpj ? ' · CNPJ ' + fmtCnpj(d.empresa.cnpj) : ''} · ${nomeMes(d.mes)}</div></div>
         <img src="/img/logo.png" alt="Presença Facial" width="640" height="486">
       </div>
       <div class="resumo"><div><b>${total}</b><span class="muted">aulas no mês</span></div><div><b>${g.alunos.length}</b><span class="muted">alunos</span></div><div><b>${media}%</b><span class="muted">frequência média</span></div></div>
       ${total ? '' : '<p class="muted">Nenhuma aula desta turma teve chamada neste mês.</p>'}
       <div class="rolagem"><table class="tabela">
-        <thead><tr><th>Aluno</th><th>CPF</th><th class="num">Presenças</th><th class="num">Faltas</th><th class="num">Frequência</th></tr></thead>
-        <tbody>${g.alunos.map(a => { const f = pct(a.presencas, a.aulas); return `<tr><td>${esc(a.nome)}</td><td>${a.cpf ? fmtCpf(a.cpf) : '—'}</td><td class="num">${a.presencas}</td><td class="num">${a.aulas - a.presencas}</td><td class="num${a.aulas && f < 75 ? ' baixa' : ''}">${a.aulas ? f + '%' : '—'}</td></tr>`; }).join('')}</tbody>
+        <thead><tr><th>Aluno</th><th>CPF</th><th>Turma (sede)</th><th class="num">Presenças</th><th class="num">Faltas</th><th class="num">Frequência</th></tr></thead>
+        <tbody>${g.alunos.map(a => { const f = pct(a.presencas, a.aulas); return `<tr><td>${esc(a.nome)}</td><td>${a.cpf ? fmtCpf(a.cpf) : '—'}</td><td>${esc(a.turma) || 'Sem turma'}</td><td class="num">${a.presencas}</td><td class="num">${a.aulas - a.presencas}</td><td class="num${a.aulas && f < 75 ? ' baixa' : ''}">${a.aulas ? f + '%' : '—'}</td></tr>`; }).join('')}</tbody>
       </table></div>
       ${total ? `<h2 style="font-size:15px;margin:20px 0 6px">Aulas realizadas</h2><ul class="aulas-lista">${g.aulas.map(a => `<li>${a.data.slice(8)}/${a.data.slice(5, 7)} · ${esc(periodo(a))} · ${esc(a.nome)}${a.turma && !g.turma ? ' · ' + esc(a.turma) : ''}</li>`).join('')}</ul>` : ''}
       <p class="muted" style="margin-top:16px">Frequência = presenças ÷ aulas que tiveram chamada no mês (aulas da turma e aulas sem turma${g.turma ? '' : '; aluno sem turma conta todas'}). Abaixo de 75% aparece em vermelho.</p>
@@ -148,8 +151,8 @@ function gerar() {
 $('btnImprimir').onclick = () => print();
 $('btnCsv').onclick = () => {
   const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`, grupos = porTurma(dados);
-  const blocos = grupos.map(g => `${g.turma ? 'Turma;' + q(g.turma) + '\n' : grupos.length > 1 ? 'Turma;Sem turma\n' : ''}Aulas no mês;${g.aulas.length}\nAluno;CPF;Presenças;Faltas;Frequência\n`
-    + g.alunos.map(a => `${q(a.nome)};${a.cpf ? fmtCpf(a.cpf) : ''};${a.presencas};${a.aulas - a.presencas};${a.aulas ? pct(a.presencas, a.aulas) + '%' : ''}`).join('\n'));
+  const blocos = grupos.map(g => `${g.turma ? 'Turma (sede);' + q(g.turma) + '\n' : grupos.length > 1 ? 'Turma (sede);Sem turma\n' : ''}Aulas no mês;${g.aulas.length}\nAluno;CPF;Turma (sede);Presenças;Faltas;Frequência\n`
+    + g.alunos.map(a => `${q(a.nome)};${a.cpf ? fmtCpf(a.cpf) : ''};${q(a.turma || 'Sem turma')};${a.presencas};${a.aulas - a.presencas};${a.aulas ? pct(a.presencas, a.aulas) + '%' : ''}`).join('\n'));
   const csv = `﻿Empresa;${q(dados.empresa.nome)}\nMês;${nomeMes(dados.mes)}\n\n` + blocos.join('\n\n');
   const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
   const slug = t => t.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^\w]+/g, '-').toLowerCase();
