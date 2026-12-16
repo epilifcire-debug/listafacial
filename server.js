@@ -309,7 +309,7 @@ const servidor = http.createServer(async (req, res) => {
   fs.stat(arq, (err, st) => {
     if (err || !st.isFile()) return paginaErro(res, 404);
     const tipo = TIPOS[path.extname(arq)] || 'application/octet-stream';
-    if (arq.endsWith('.html') || rota === '/sw.js') { // páginas e service worker levam a versão do package.json
+    if (arq.endsWith('.html') || rota === '/sw.js' || rota === '/manifest.webmanifest') { // páginas, service worker e manifest levam a versão (ícone novo no app instalado)
       return fs.readFile(arq, 'utf8', (e, txt) => {
         if (e) return paginaErro(res, 404);
         res.writeHead(200, { 'Content-Type': tipo }); res.end(txt.replaceAll('__VERSAO__', VERSAO));
