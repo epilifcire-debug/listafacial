@@ -42,7 +42,7 @@
   .card form .botao-arquivo { margin-top: 10px; font-size: 14px; min-height: 44px; }
   .card form .muted { font-size: 13px; margin: 6px 0 0; }
   .sr:focus-visible + .botao-arquivo { outline: 2px solid var(--laranja); outline-offset: 2px; }
-  #nFoto[aria-invalid="true"] + .botao-arquivo { border-color: var(--erro); }
+  .foto-campo [aria-invalid="true"] + .botao-arquivo { border-color: var(--erro); }
   #nPrevia { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--borda); }
   .foto-campo .muted { margin: 6px 0 0; }
   .card .info { padding: 0 12px; font-size: 14px; color: var(--muted); }
@@ -76,6 +76,8 @@
           <img id="nPrevia" alt="Prévia da foto do aluno" hidden>
           <input type="file" id="nFoto" class="sr" accept="image/*" aria-describedby="tFoto dFoto eFoto">
           <label for="nFoto" class="botao-arquivo" id="lFoto">Tirar ou escolher foto</label>
+          <input type="file" id="nSelfie" class="sr" accept="image/*" capture="user" aria-describedby="tFoto dFoto eFoto">
+          <label for="nSelfie" class="botao-arquivo">Tirar selfie</label>
           <button type="button" id="nRemover" hidden>Remover foto</button>
         </div>
         <p class="muted" id="dFoto">Tire ou escolha uma foto do aluno de frente, com boa luz e só ele na imagem. Sem foto agora, cadastre o rosto depois pela câmera da chamada.</p>
@@ -165,12 +167,13 @@ async function lerFoto(arquivo, ignorar) {
 }
 
 function limparFoto() {
-  rostoNovo = null; $('nFoto').value = ''; $('nPrevia').hidden = $('nRemover').hidden = true; $('lFoto').textContent = 'Tirar ou escolher foto'; $('nPrevia').removeAttribute('src');
+  rostoNovo = null; $('nFoto').value = $('nSelfie').value = ''; $('nPrevia').hidden = $('nRemover').hidden = true; $('lFoto').textContent = 'Tirar ou escolher foto'; $('nPrevia').removeAttribute('src');
   $('eFoto').textContent = ''; $('nFoto').removeAttribute('aria-invalid');
 }
 $('nRemover').onclick = () => { limparFoto(); $('nFoto').focus(); };
-$('nFoto').onchange = async () => {
-  const arquivo = $('nFoto').files[0];
+// capture="user" abre a câmera da frente no celular (selfie); no computador vira escolher arquivo
+$('nFoto').onchange = $('nSelfie').onchange = async ev => {
+  const arquivo = ev.target.files[0];
   rostoNovo = null; $('eFoto').textContent = ''; $('nFoto').removeAttribute('aria-invalid');
   if (!arquivo) return limparFoto();
   $('btnNovo').disabled = true; $('dFoto').dataset.txt ||= $('dFoto').textContent; $('dFoto').textContent = 'Procurando o rosto na foto…';
@@ -260,17 +263,19 @@ function render() {
       fIn.setAttribute('aria-describedby', fMsg.id);
       fLb.htmlFor = fIn.id; fLb.className = 'botao-arquivo'; fLb.textContent = a.descritores ? 'Trocar foto' : 'Adicionar foto';
       fMsg.className = 'muted'; fMsg.setAttribute('aria-live', 'polite');
-      fIn.onchange = async () => {
-        const arq = fIn.files[0]; fotoNova = null; fMsg.className = 'muted'; if (!arq) return;
+      const fSf = fIn.cloneNode(), fLs = document.createElement('label');
+      fSf.id = `selfie-${a.id}`; fSf.setAttribute('capture', 'user'); fLs.htmlFor = fSf.id; fLs.className = 'botao-arquivo'; fLs.textContent = 'Tirar selfie';
+      fIn.onchange = fSf.onchange = async ev => {
+        const arq = ev.target.files[0]; fotoNova = null; fMsg.className = 'muted'; if (!arq) return;
         fMsg.textContent = 'Procurando o rosto na foto…';
         try {
           fotoNova = await lerFoto(arq, a.id);
           if (topo.tagName !== 'IMG') { const img = document.createElement('img'); img.alt = `Foto de ${a.nome}`; topo.replaceWith(img); topo = img; }
           topo.src = fotoNova.foto;
           fMsg.textContent = fotoNova.parecido ? `Rosto encontrado. Atenção: parece com ${fotoNova.parecido}, que já está cadastrado.` : 'Rosto encontrado. Toque em Salvar para trocar a foto.';
-        } catch (e) { fIn.value = ''; fMsg.className = 'erro-campo'; fMsg.textContent = e.message; }
+        } catch (e) { fIn.value = fSf.value = ''; fMsg.className = 'erro-campo'; fMsg.textContent = e.message; }
       };
-      form.append(fIn, fLb, fMsg);
+      fLb.style.marginRight = '8px'; form.append(fIn, fLb, fSf, fLs, fMsg);
       const salvar = async () => {
         const ok = await salvarCampos(cs, async () => {
           const dados = { nome: cs[0].inp.value, cpf: cs[1].inp.value, celular: cs[2].inp.value, empresa_id: cs[3].inp.value, turma_id: cs[4].inp.value || null };
