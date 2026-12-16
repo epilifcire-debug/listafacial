@@ -4,7 +4,8 @@ const $ = id => document.getElementById(id);
 async function api(caminho, opcoes = {}) {
   const r = await fetch('/api/' + caminho, { ...opcoes, headers: { 'Content-Type': 'application/json' } });
   if (r.status === 401) { location.replace('/login.html'); throw new Error('Faça login'); }
-  const d = await r.json();
+  // sem JSON = servidor fora do ar ou reiniciando (ex.: logo depois de publicar uma versão)
+  const d = await r.json().catch(() => { throw new Error('Servidor indisponível no momento. Tente de novo em alguns segundos.'); });
   if (!r.ok) throw new Error(d.erro || 'Erro no servidor');
   return d;
 }

@@ -133,8 +133,13 @@ const json = (res, status, obj) => { res.writeHead(status, { 'Content-Type': 'ap
 function lerCorpo(req) {
   return new Promise((ok, falha) => {
     let tam = 0; const partes = [];
-    req.on('data', c => { tam += c.length; if (tam > 1e6) { falha(new Error('grande')); req.destroy(); } else partes.push(c); });
-    req.on('end', () => { try { ok(JSON.parse(Buffer.concat(partes).toString() || '{}')); } catch (e) { falha(e); } });
+    const erro = (status, msg) => Object.assign(new Error(msg), { status });
+    // grande demais: para de guardar mas lê até o fim, para conseguir responder 413 (cortar a conexão vira "erro de rede" no celular)
+    req.on('data', c => { tam += c.length; if (tam <= 1e6) partes.push(c); });
+    req.on('end', () => {
+      if (tam > 1e6) return falha(erro(413, 'Dados grandes demais.'));
+      try { ok(JSON.parse(Buffer.concat(partes).toString() || '{}')); } catch { falha(erro(400, 'Dados inválidos.')); }
+    });
   });
 }
 
@@ -147,6 +152,7 @@ const logado = req => {
 };
 const COOKIE = 'HttpOnly; Secure; SameSite=Strict; Path=/';
 
+const curto = d => JSON.stringify(d.map(v => v.map(x => Math.round(x * 1e4) / 1e4)));
 const descritoresValidos = d => Array.isArray(d) && d.length >= 1 && d.length <= 10 &&
   d.every(v => Array.isArray(v) && v.length === 128 && v.every(Number.isFinite));
 
@@ -172,12 +178,12 @@ async function api(req, res, url) {
 
   if (recurso === 'alunos' && m === 'GET' && !id) {
     // ?aula=ID (chamada): dados do rosto só de quem é da aula (turma dela, ou sem turma na mesma empresa); os outros vêm sem rosto
-    const aula = new URL(req.url, 'http://x').searchParams.get('aula') || null;
+    const q = new URL(req.url, 'http://x').searchParams, aula = q.get('aula') || null, semRosto = q.get('rosto') === 'nao';
     if (aula && !UUID.test(aula)) return json(res, 400, { erro: 'Aula inválida' });
     const r = await db.query(`SELECT al.id, al.nome, al.cpf, al.celular, al.empresa_id, al.turma_id, al.descritores IS NOT NULL tem_rosto,
-      CASE WHEN $1::uuid IS NULL OR EXISTS (SELECT 1 FROM presenca.aulas a WHERE a.id = $1 AND a.empresa_id = al.empresa_id
+      CASE WHEN $2 THEN NULL WHEN $1::uuid IS NULL OR EXISTS (SELECT 1 FROM presenca.aulas a WHERE a.id = $1 AND a.empresa_id = al.empresa_id
         AND (a.turma_id IS NULL OR al.turma_id IS NULL OR a.turma_id = al.turma_id)) THEN al.descritores END descritores
-      FROM presenca.alunos al ORDER BY al.nome`, [aula]);
+      FROM presenca.alunos al ORDER BY al.nome`, [aula, semRosto]);
     return json(res, 200, r.rows);
   }
   if (recurso === 'alunos' && m === 'GET' && sub === 'foto') {
@@ -208,7 +214,7 @@ async function api(req, res, url) {
     if (!descritoresValidos([descritor])) return json(res, 400, { erro: 'Rosto inválido' });
     const r = await db.query(`UPDATE presenca.alunos SET descritores = CASE WHEN jsonb_array_length(descritores) < 10 THEN descritores
         ELSE (SELECT jsonb_agg(e ORDER BY i) FROM jsonb_array_elements(descritores) WITH ORDINALITY t(e, i) WHERE i <> 6) END || jsonb_build_array($2::jsonb)
-      WHERE id = $1 AND descritores IS NOT NULL RETURNING jsonb_array_length(descritores) n`, [id, JSON.stringify(descritor)]);
+      WHERE id = $1 AND descritores IS NOT NULL RETURNING jsonb_array_length(descritores) n`, [id, curto([descritor]).slice(1, -1)]);
     if (!r.rowCount) return json(res, 404, { erro: 'Não encontrado' });
     return json(res, 200, { n: r.rows[0].n });
   }
@@ -216,7 +222,7 @@ async function api(req, res, url) {
     const { foto, descritores } = await lerCorpo(req);
     if (typeof foto !== 'string' || !foto.startsWith('data:image/jpeg;base64,')) return json(res, 400, { erro: 'Foto inválida' });
     if (!descritoresValidos(descritores)) return json(res, 400, { erro: 'Rosto inválido' });
-    const r = await db.query('UPDATE presenca.alunos SET foto = $2, descritores = $3 WHERE id = $1', [id, foto, JSON.stringify(descritores)]);
+    const r = await db.query('UPDATE presenca.alunos SET foto = $2, descritores = $3 WHERE id = $1', [id, foto, curto(descritores)]);
     if (!r.rowCount) return json(res, 404, { erro: 'Não encontrado' });
     return json(res, 200, { ok: true });
   }
@@ -310,7 +316,7 @@ const servidor = http.createServer(async (req, res) => {
   if (url === '/health') return res.end('ok');
   if (url.startsWith('/api/')) {
     try { return await api(req, res, url); }
-    catch (e) { console.error(e); return json(res, 500, { erro: 'Erro no servidor' }); }
+    catch (e) { if (e.status) return json(res, e.status, { erro: e.message }); console.error(e); return json(res, 500, { erro: 'Erro no servidor' }); }
   }
   const rota = url === '/' ? '/index.html' : url;
   if (!PERMITIDOS.test(rota) || rota.includes('..')) return paginaErro(res, 404);

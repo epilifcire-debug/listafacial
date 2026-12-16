@@ -128,7 +128,7 @@ function opcoesEmpresa(sel, atual, vazio) {
 }
 
 // Foto no cadastro: o reconhecimento (face-api) só é baixado quando o admin escolhe uma foto.
-let faceapiPronto = null, rostoNovo = null; // rostoNovo = { foto, descritores } da foto escolhida
+let faceapiPronto = null, rostoNovo = null, rostos = null; // rostoNovo = { foto, descritores } da foto escolhida
 function carregarFaceApi() {
   faceapiPronto = faceapiPronto || new Promise((ok, falha) => {
     const sc = document.createElement('script'); sc.src = 'face-api.js'; sc.onload = ok;
@@ -162,7 +162,9 @@ async function lerFoto(arquivo, ignorar) {
   const x0 = Math.min(Math.max(b.x + b.width / 2 - cw / 2, 0), c.width - cw), y0 = Math.min(Math.max(b.y + b.height / 2 - ch / 2, 0), c.height - ch);
   const f = document.createElement('canvas'); f.width = 320; f.height = 240;
   f.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, 320, 240);
-  const parecido = alunos.filter(a => a.descritores && a.id !== ignorar).map(a => ({ a, d: Math.min(...a.descritores.map(x => faceapi.euclideanDistance(x, descritores[0]))) })).sort((x, y) => x.d - y.d)[0];
+  // dados do rosto de todos só agora (a lista da tela vem sem eles: com 500 alunos seriam vários MB)
+  rostos = rostos || api('alunos').catch(e => { rostos = null; throw e; });
+  const parecido = (await rostos).filter(a => a.descritores && a.id !== ignorar).map(a => ({ a, d: Math.min(...a.descritores.map(x => faceapi.euclideanDistance(x, descritores[0]))) })).sort((x, y) => x.d - y.d)[0];
   return { foto: f.toDataURL('image/jpeg', 0.8), descritores, parecido: parecido && parecido.d < 0.5 ? parecido.a.nome : null };
 }
 
@@ -201,7 +203,7 @@ $('formNovo').onsubmit = async e => {
     if (!rostoNovo) return;
     try {
       await api(`alunos/${a.id}/rosto`, { method: 'PUT', body: JSON.stringify({ foto: rostoNovo.foto, descritores: rostoNovo.descritores }) });
-      a.descritores = rostoNovo.descritores;
+      a.tem_rosto = true; rostos = null;
       $('status').textContent = `${a.nome} cadastrado com foto. Já pode ser reconhecido na chamada.`;
     } catch (e) { $('status').textContent = `${a.nome} cadastrado, mas a foto não foi salva (${e.message}). Cadastre o rosto depois.`; }
   }, alvoErro(novo));
@@ -217,7 +219,7 @@ $('formNovo').onsubmit = async e => {
 function render() {
   const termo = $('busca').value.trim().toLowerCase(), termoDig = dig(termo), filtro = $('filtroEmpresa').value;
   const lista = alunos.filter(a => (!filtro || a.empresa_id === filtro) && (a.nome.toLowerCase().includes(termo) || (termoDig && (a.cpf || '').includes(termoDig))));
-  const sem = alunos.filter(a => !a.descritores).length;
+  const sem = alunos.filter(a => !a.tem_rosto).length;
   $('qtd').textContent = alunos.length + (sem ? ` · ${sem} sem rosto` : '');
   $('grade').innerHTML = '';
   if (!alunos.length) {
@@ -233,7 +235,7 @@ function render() {
   lista.forEach(a => {
     const card = document.createElement('div'); card.className = 'card';
     let topo;
-    if (a.descritores) {
+    if (a.tem_rosto) {
       topo = document.createElement('img'); topo.src = `/api/alunos/${a.id}/foto` + (a.fotoV ? '?v=' + a.fotoV : ''); // ?v= fura o cache de imagem após trocar a foto topo.alt = `Foto de ${a.nome}`; topo.loading = 'lazy';
     } else {
       topo = document.createElement('div'); topo.className = 'sem-rosto';
@@ -261,7 +263,7 @@ function render() {
       const fIn = document.createElement('input'), fLb = document.createElement('label'), fMsg = document.createElement('p');
       fIn.type = 'file'; fIn.accept = 'image/*'; fIn.className = 'sr'; fIn.id = `foto-${a.id}`; fMsg.id = `dfoto-${a.id}`;
       fIn.setAttribute('aria-describedby', fMsg.id);
-      fLb.htmlFor = fIn.id; fLb.className = 'botao-arquivo'; fLb.textContent = a.descritores ? 'Trocar foto' : 'Adicionar foto';
+      fLb.htmlFor = fIn.id; fLb.className = 'botao-arquivo'; fLb.textContent = a.tem_rosto ? 'Trocar foto' : 'Adicionar foto';
       fMsg.className = 'muted'; fMsg.setAttribute('aria-live', 'polite');
       const fSf = fIn.cloneNode(), fLs = document.createElement('label');
       fSf.id = `selfie-${a.id}`; fSf.setAttribute('capture', 'user'); fLs.htmlFor = fSf.id; fLs.className = 'botao-arquivo'; fLs.textContent = 'Tirar selfie';
@@ -280,7 +282,7 @@ function render() {
         const ok = await salvarCampos(cs, async () => {
           const dados = { nome: cs[0].inp.value, cpf: cs[1].inp.value, celular: cs[2].inp.value, empresa_id: cs[3].inp.value, turma_id: cs[4].inp.value || null };
           Object.assign(a, await api('alunos/' + a.id, { method: 'PATCH', body: JSON.stringify(dados) }));
-          if (fotoNova) { await api(`alunos/${a.id}/rosto`, { method: 'PUT', body: JSON.stringify({ foto: fotoNova.foto, descritores: fotoNova.descritores }) }); a.descritores = fotoNova.descritores; a.fotoV = Date.now(); }
+          if (fotoNova) { await api(`alunos/${a.id}/rosto`, { method: 'PUT', body: JSON.stringify({ foto: fotoNova.foto, descritores: fotoNova.descritores }) }); a.tem_rosto = true; rostos = null; a.fotoV = Date.now(); }
         }, alvoErro(cs));
         if (ok) { editando = null; alunos.sort((x, y) => x.nome.localeCompare(y.nome)); render(); $('status').textContent = 'Dados alterados.'; }
       };
@@ -311,7 +313,7 @@ function render() {
 
 $('busca').oninput = render;
 $('filtroEmpresa').onchange = render;
-carregarEm($('grade'), () => Promise.all([api('alunos'), api('empresas'), api('turmas')]), ([a, e, t]) => {
+carregarEm($('grade'), () => Promise.all([api('alunos?rosto=nao'), api('empresas'), api('turmas')]), ([a, e, t]) => {
   alunos = a; empresas = e; turmas = t;
   opcoesEmpresa($('nEmpresa'), empresas.length === 1 ? empresas[0].id : '', empresas.length ? 'Escolha a empresa' : 'Cadastre uma empresa primeiro');
   opcoesTurma(turmas, $('nTurma'), $('nEmpresa').value);

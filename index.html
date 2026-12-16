@@ -241,11 +241,11 @@ $('trocarCam').onclick = () => { const novo = lado === 'user' ? 'environment' : 
 const semCamera = () => status('Sem acesso à câmera. Permita a câmera no navegador (precisa de https).');
 
 async function capturar() {
-  try { await ligarCamera(lado || 'environment'); } catch { return semCamera(); }
   const aluno = alunos.find(a => a.id === $('aluno').value);
   if (!aluno) { erroAluno('Escolha o aluno antes de capturar o rosto.'); return $('aluno').focus(); }
   const nome = aluno.nome;
-  $('btnCadastrar').disabled = true;
+  $('btnCadastrar').disabled = true; // antes de abrir a câmera: dois toques seguidos não começam duas capturas
+  try { await ligarCamera(lado || 'environment'); } catch { $('btnCadastrar').disabled = false; return semCamera(); }
   // 5 fotos em ângulos diferentes: reconhece melhor com o rosto um pouco virado, de longe ou de perto
   const PASSOS = ['Olhe de frente', 'Vire um pouco para um lado', 'Vire um pouco para o outro lado', 'Levante um pouco o queixo', 'Olhe de frente de novo'];
   const descritores = []; let foto = null;
