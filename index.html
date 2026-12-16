@@ -99,6 +99,7 @@ let alunos = [];            // [{id, nome, cpf, celular, descritores: [[128 núm
 let presencasDia = [];      // presenças do dia mostrado
 const marcados = new Set(); // "AAAA-MM-DD:id": evita mandar a mesma presença várias vezes no dia
 let matcher = null, rodando = false;
+let aulasPorId = {};       // id -> aula, para saber turma/empresa da aula escolhida
 
 const status = t => $('status').textContent = t;
 
@@ -227,7 +228,10 @@ async function loopChamada() {
         const m = matcher.findBestMatch(r.descriptor);
         if (m.label === 'unknown') continue;
         const a = alunos.find(x => x.id === m.label);
-        const aula = $('aula').value, chave = `${hoje()}:${aula}:${a.id}`;
+        const aula = $('aula').value, chave = `${hoje()}:${aula}:${a.id}`, au = aulasPorId[aula];
+        // mesma regra do relatório: aluno sem turma ou aula sem turma valem para a empresa toda
+        if (au && a.empresa_id !== au.empresa_id) { flash(`${a.nome} não é desta empresa`, 'var(--laranja)'); continue; }
+        if (au && au.turma_id && a.turma_id && a.turma_id !== au.turma_id) { flash(`${a.nome} não é desta turma`, 'var(--laranja)'); continue; }
         if (marcados.has(chave)) { flash(`${a.nome}: já registrado`, 'var(--info)'); continue; }
         marcados.add(chave);
         try {
@@ -274,6 +278,7 @@ $('btnCsvTudo').onclick = async () => baixar('presenca-completa.csv', csv(await 
   try {
     const [al, aulas, empresas, turmas] = await Promise.all([api('alunos'), api('aulas'), api('empresas'), api('turmas')]);
     alunos = al;
+    aulasPorId = Object.fromEntries(aulas.map(a => [a.id, a]));
     montarAulas(aulas.map(a => ({ ...a, empresa: (empresas.find(e => e.id === a.empresa_id) || {}).nome || '', turma: (turmas.find(t => t.id === a.turma_id) || {}).nome })));
     await carregarPresencas();
   } catch (e) { return status('Não consegui carregar os dados: ' + e.message + '. Recarregue a página.'); }

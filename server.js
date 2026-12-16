@@ -233,6 +233,11 @@ async function api(req, res, url) {
   if (recurso === 'presencas' && m === 'POST') {
     const { aluno_id, aula_id = null } = await lerCorpo(req);
     if (!UUID.test(String(aluno_id)) || (aula_id !== null && !UUID.test(String(aula_id)))) return json(res, 400, { erro: 'Dados inválidos' });
+    if (aula_id) { // aluno precisa ser da empresa da aula e da turma dela (aula ou aluno sem turma: vale a empresa toda)
+      const ok = await db.query(`SELECT 1 FROM presenca.alunos al JOIN presenca.aulas a ON a.id = $2
+        WHERE al.id = $1 AND al.empresa_id = a.empresa_id AND (a.turma_id IS NULL OR al.turma_id IS NULL OR al.turma_id = a.turma_id)`, [aluno_id, aula_id]);
+      if (!ok.rowCount) return json(res, 409, { erro: 'Aluno não é da turma ou da empresa desta aula.' });
+    }
     // data e hora do servidor no fuso de Brasília; 1 presença por aluno, por dia, por aula
     try {
       const r = await db.query(`
