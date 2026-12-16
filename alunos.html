@@ -39,7 +39,9 @@
   .rotulo { font-size: 14px; font-weight: 500; margin-bottom: 6px; }
   .botao-arquivo { display: inline-flex; align-items: center; min-height: 44px; padding: 0 16px; margin: 0; border-radius: 8px; border: 1px solid var(--borda); background: var(--superficie); font-size: 16px; cursor: pointer; transition: opacity 150ms ease-out; }
   .botao-arquivo:hover { opacity: .88; }
-  #nFoto:focus-visible + .botao-arquivo { outline: 2px solid var(--laranja); outline-offset: 2px; }
+  .card form .botao-arquivo { margin-top: 10px; font-size: 14px; min-height: 44px; }
+  .card form .muted { font-size: 13px; margin: 6px 0 0; }
+  .sr:focus-visible + .botao-arquivo { outline: 2px solid var(--laranja); outline-offset: 2px; }
   #nFoto[aria-invalid="true"] + .botao-arquivo { border-color: var(--erro); }
   #nPrevia { width: 96px; height: 72px; object-fit: cover; border-radius: 8px; border: 1px solid var(--borda); }
   .foto-campo .muted { margin: 6px 0 0; }
@@ -135,7 +137,7 @@ function carregarFaceApi() {
   return faceapiPronto;
 }
 
-async function lerFoto(arquivo) {
+async function lerFoto(arquivo, ignorar) {
   await carregarFaceApi();
   const img = await createImageBitmap(arquivo).catch(() => { throw new Error('Não consegui abrir esta imagem. Use uma foto JPG ou PNG.'); });
   const esc = Math.min(1, 800 / Math.max(img.width, img.height)); // fotos de celular são grandes: reduz antes de ler
@@ -158,7 +160,7 @@ async function lerFoto(arquivo) {
   const x0 = Math.min(Math.max(b.x + b.width / 2 - cw / 2, 0), c.width - cw), y0 = Math.min(Math.max(b.y + b.height / 2 - ch / 2, 0), c.height - ch);
   const f = document.createElement('canvas'); f.width = 320; f.height = 240;
   f.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, 320, 240);
-  const parecido = alunos.filter(a => a.descritores).map(a => ({ a, d: Math.min(...a.descritores.map(x => faceapi.euclideanDistance(x, descritores[0]))) })).sort((x, y) => x.d - y.d)[0];
+  const parecido = alunos.filter(a => a.descritores && a.id !== ignorar).map(a => ({ a, d: Math.min(...a.descritores.map(x => faceapi.euclideanDistance(x, descritores[0]))) })).sort((x, y) => x.d - y.d)[0];
   return { foto: f.toDataURL('image/jpeg', 0.8), descritores, parecido: parecido && parecido.d < 0.5 ? parecido.a.nome : null };
 }
 
@@ -229,7 +231,7 @@ function render() {
     const card = document.createElement('div'); card.className = 'card';
     let topo;
     if (a.descritores) {
-      topo = document.createElement('img'); topo.src = `/api/alunos/${a.id}/foto`; topo.alt = `Foto de ${a.nome}`; topo.loading = 'lazy';
+      topo = document.createElement('img'); topo.src = `/api/alunos/${a.id}/foto` + (a.fotoV ? '?v=' + a.fotoV : ''); // ?v= fura o cache de imagem após trocar a foto topo.alt = `Foto de ${a.nome}`; topo.loading = 'lazy';
     } else {
       topo = document.createElement('div'); topo.className = 'sem-rosto';
       topo.innerHTML = '<span>Sem rosto cadastrado</span><a>Cadastrar rosto</a>';
@@ -251,10 +253,29 @@ function render() {
         return campo(inp, err, REGRAS[regra], mascara);
       });
       cs[3].inp.addEventListener('change', () => opcoesTurma(turmas, cs[4].inp, cs[3].inp.value));
+      // trocar a foto do rosto: mesma leitura do cadastro; só grava ao salvar
+      let fotoNova = null;
+      const fIn = document.createElement('input'), fLb = document.createElement('label'), fMsg = document.createElement('p');
+      fIn.type = 'file'; fIn.accept = 'image/*'; fIn.className = 'sr'; fIn.id = `foto-${a.id}`; fMsg.id = `dfoto-${a.id}`;
+      fIn.setAttribute('aria-describedby', fMsg.id);
+      fLb.htmlFor = fIn.id; fLb.className = 'botao-arquivo'; fLb.textContent = a.descritores ? 'Trocar foto' : 'Adicionar foto';
+      fMsg.className = 'muted'; fMsg.setAttribute('aria-live', 'polite');
+      fIn.onchange = async () => {
+        const arq = fIn.files[0]; fotoNova = null; fMsg.className = 'muted'; if (!arq) return;
+        fMsg.textContent = 'Procurando o rosto na foto…';
+        try {
+          fotoNova = await lerFoto(arq, a.id);
+          if (topo.tagName !== 'IMG') { const img = document.createElement('img'); img.alt = `Foto de ${a.nome}`; topo.replaceWith(img); topo = img; }
+          topo.src = fotoNova.foto;
+          fMsg.textContent = fotoNova.parecido ? `Rosto encontrado. Atenção: parece com ${fotoNova.parecido}, que já está cadastrado.` : 'Rosto encontrado. Toque em Salvar para trocar a foto.';
+        } catch (e) { fIn.value = ''; fMsg.className = 'erro-campo'; fMsg.textContent = e.message; }
+      };
+      form.append(fIn, fLb, fMsg);
       const salvar = async () => {
         const ok = await salvarCampos(cs, async () => {
           const dados = { nome: cs[0].inp.value, cpf: cs[1].inp.value, celular: cs[2].inp.value, empresa_id: cs[3].inp.value, turma_id: cs[4].inp.value || null };
           Object.assign(a, await api('alunos/' + a.id, { method: 'PATCH', body: JSON.stringify(dados) }));
+          if (fotoNova) { await api(`alunos/${a.id}/rosto`, { method: 'PUT', body: JSON.stringify({ foto: fotoNova.foto, descritores: fotoNova.descritores }) }); a.descritores = fotoNova.descritores; a.fotoV = Date.now(); }
         }, alvoErro(cs));
         if (ok) { editando = null; alunos.sort((x, y) => x.nome.localeCompare(y.nome)); render(); $('status').textContent = 'Dados alterados.'; }
       };

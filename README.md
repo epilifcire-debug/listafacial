@@ -7,7 +7,7 @@ Lista de presença por reconhecimento facial. O reconhecimento roda no navegador
 - **Visual e PWA:** padrão EFCsys com logo e cores da marca (plano visual em `ux-profile.md`, estilo em `estilo.css`); instalável como app (`manifest.webmanifest`, ícones em `img/`). Telas de erro 404/500/offline em `erro.html`.
 - **Atualização:** a cada publicação, suba a `version` do `package.json` (correção → último número, função nova → do meio, mudança grande → primeiro). Ela aparece abaixo do "by: efcsys" em todas as telas e troca o cache do app; quem estiver com o app aberto vê "Nova versão disponível" e escolhe quando atualizar.
 - **Alunos:** o admin cadastra cada aluno com nome completo, CPF (validado, sem repetir) e celular. O aluno não tem conta nem acesso ao app. Tela com foto, dados, busca por nome ou CPF, editar e excluir.
-- **Rosto:** pode entrar já no cadastro (foto tirada ou escolhida no celular, opcional) ou depois, pela câmera na tela de chamada (escolhe o aluno + 3 capturas, mais preciso). Aluno sem rosto não é reconhecido na chamada.
+- **Rosto:** pode entrar já no cadastro (foto tirada ou escolhida no celular, opcional) ou depois, pela câmera na tela de chamada (escolhe o aluno + 3 capturas, mais preciso). Em "Editar" dá para trocar ou adicionar a foto. Aluno sem rosto não é reconhecido na chamada.
 - **Empresas:** tela de cadastro (nome, CNPJ e responsável opcionais). Todo aluno é ligado a uma empresa.
 - **Turmas (opcional):** cada turma pertence a uma empresa. Aluno e aula podem ter turma; excluir a turma só desliga alunos e aulas dela.
 - **Aulas:** tela de cadastro com nome, empresa, turma (opcional), dias da semana e período (ex.: 07:00 às 07:30); aula pode ser encerrada (sai da chamada, mantém o histórico).
