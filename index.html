@@ -24,6 +24,9 @@
   video { width: 100%; height: 100%; object-fit: cover; display: block; }
   .frontal video { transform: scaleX(-1); } /* câmera da frente em espelho, como um espelho de verdade */
   #trocarCam { position: absolute; top: 10px; right: 10px; z-index: 4; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 0; background: rgba(12, 18, 48, .72); color: #fff; font-size: 14px; }
+  #btnRegistrar, #camOff { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
+  #btnRegistrar { min-height: 72px; padding: 0 28px; font-size: 22px; font-weight: 600; border-radius: 14px; white-space: nowrap; }
+  #camOff { color: #fff; opacity: .7; margin: 0; font-size: 15px; text-align: center; }
   #flash { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px; font-family: var(--titulo); font-size: 20px; font-weight: 600; text-align: center; color: #fff; background: var(--ok); display: none; z-index: 3; }
   .linha { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
   #status { font-size: 14px; color: var(--muted); margin: 0; min-height: 1.5em; flex: 1 1 200px; }
@@ -52,7 +55,7 @@
     <section class="painel" aria-label="Câmera">
       <div class="cam moldura" id="moldura">
         <span class="canto ce"></span><span class="canto cd"></span><span class="canto be"></span><span class="canto bd"></span>
-        <video id="video" autoplay muted playsinline></video><button type="button" id="trocarCam" hidden>Trocar câmera</button><div id="flash" aria-live="polite"></div>
+        <video id="video" autoplay muted playsinline></video><p id="camOff">Câmera desligada</p><button type="button" class="primario" id="btnRegistrar" hidden>Registrar presença</button><button type="button" id="trocarCam" hidden>Trocar câmera</button><div id="flash" aria-live="polite"></div>
       </div>
       <div class="linha">
         <label for="aula" class="sr">Aula da chamada</label>
@@ -211,13 +214,27 @@ function ligarCamera(novo) {
     v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: novo }, width: 640, height: 480 } });
     // ler o vídeo antes do primeiro quadro trava o reconhecimento: espera a imagem chegar
     if (v.readyState < 2) await new Promise(ok => v.addEventListener('loadeddata', ok, { once: true }));
+    $('camOff').hidden = true;
+    // só mostra o botão de trocar quando o aparelho tem mais de uma câmera
+    $('trocarCam').hidden = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length < 2;
   });
   return camPronta;
 }
-$('trocarCam').onclick = () => ligarCamera(lado === 'user' ? 'environment' : 'user').catch(() => status('Não consegui trocar a câmera.'));
+// câmera fica desligada quando ninguém está usando (celular no tripé: poupa bateria e não esquenta)
+function desligarCamera() {
+  lado = null; $('trocarCam').hidden = true;
+  camPronta = camPronta.catch(() => {}).then(() => {
+    const v = $('video'); if (v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; }
+    $('camOff').hidden = false;
+  });
+  return camPronta;
+}
+let ladoChamada = 'user'; // se trocar a câmera durante a chamada, a próxima leitura usa a mesma
+$('trocarCam').onclick = () => { const novo = lado === 'user' ? 'environment' : 'user'; if (lendo) ladoChamada = novo; ligarCamera(novo).catch(() => status('Não consegui trocar a câmera.')); };
+const semCamera = () => status('Sem acesso à câmera. Permita a câmera no navegador (precisa de https).');
 
 async function capturar() {
-  await camPronta.catch(() => {});
+  try { await ligarCamera(lado || 'environment'); } catch { return semCamera(); }
   const aluno = alunos.find(a => a.id === $('aluno').value);
   if (!aluno) { erroAluno('Escolha o aluno antes de capturar o rosto.'); return $('aluno').focus(); }
   const nome = aluno.nome;
@@ -241,36 +258,47 @@ async function capturar() {
     aluno.descritores = descritores; aluno.tem_rosto = true;
     $('aluno').value = ''; history.replaceState(null, '', '/'); // não volta a escolher o mesmo aluno
     montarMatcher(); render();
-    status(`Rosto de ${nome} cadastrado.`);
+    status(`Rosto de ${nome} cadastrado.`); if (!lendo) desligarCamera();
     flash(`Rosto de ${nome} cadastrado`, 'var(--destaque)');
   } catch (e) { status('Não salvou: ' + e.message); }
 }
 
-async function loopChamada() {
-  if (!rodando) return;
-  await camPronta.catch(() => {});
-  if (matcher) {
+// Chamada no tripé: o aluno toca em "Registrar presença", a câmera abre, lê um aluno e fecha.
+let lendo = false;
+const pausa = ms => new Promise(ok => setTimeout(ok, ms));
+async function marcar(a) {
+  const aula = $('aula').value, chave = `${hoje()}:${aula}:${a.id}`, au = aulasPorId[aula];
+  if (au && a.empresa_id !== au.empresa_id) return flash(`${a.nome} não é desta empresa`, 'var(--laranja)');
+  if (au && au.turma_id && a.turma_id && a.turma_id !== au.turma_id) return flash(`${a.nome} não é desta turma`, 'var(--laranja)');
+  if (marcados.has(chave)) return flash(`${a.nome}: já registrado`, 'var(--info)');
+  marcados.add(chave);
+  try {
+    await api('presencas', { method: 'POST', body: JSON.stringify({ aluno_id: a.id, aula_id: aula || null }) });
+    flash(`✔ ${a.nome}`);
+    $('dia').value = hoje(); await carregarPresencas();
+  } catch (e) { marcados.delete(chave); flash('Presença não salva. Tente de novo.', 'var(--erro)'); status('Presença não salva: ' + e.message); }
+}
+async function registrar() {
+  if (lendo || !rodando) return;
+  lendo = true; $('btnRegistrar').hidden = true;
+  try { await ligarCamera(ladoChamada); } catch { lendo = false; $('btnRegistrar').hidden = !rodando; return semCamera(); }
+  status('Olhe para a câmera…');
+  let achou = false;
+  for (const fim = Date.now() + 12000; rodando && !achou && Date.now() < fim;) {
     try {
       const rs = await faceapi.detectAllFaces($('video'), opts).withFaceLandmarks().withFaceDescriptors();
-      for (const r of rs) {
-        const m = matcher.findBestMatch(r.descriptor);
-        if (m.label === 'unknown') continue;
-        const a = alunos.find(x => x.id === m.label);
-        const aula = $('aula').value, chave = `${hoje()}:${aula}:${a.id}`, au = aulasPorId[aula];
-        if (au && a.empresa_id !== au.empresa_id) { flash(`${a.nome} não é desta empresa`, 'var(--laranja)'); continue; }
-        if (au && au.turma_id && a.turma_id && a.turma_id !== au.turma_id) { flash(`${a.nome} não é desta turma`, 'var(--laranja)'); continue; }
-        if (marcados.has(chave)) { flash(`${a.nome}: já registrado`, 'var(--info)'); continue; }
-        marcados.add(chave);
-        try {
-          await api('presencas', { method: 'POST', body: JSON.stringify({ aluno_id: a.id, aula_id: aula || null }) });
-          flash(`✔ ${a.nome}`);
-          $('dia').value = hoje(); await carregarPresencas();
-        } catch (e) { marcados.delete(chave); status('Presença não salva: ' + e.message); }
-      }
+      const m = rs.map(r => matcher.findBestMatch(r.descriptor)).filter(m => m.label !== 'unknown').sort((x, y) => x.distance - y.distance)[0];
+      if (m) { achou = true; await marcar(alunos.find(x => x.id === m.label)); }
     } catch (e) { status(e.message); }
+    if (!achou) await pausa(300);
   }
-  setTimeout(loopChamada, 600);
+  if (!achou && rodando) flash('Não reconheci. Toque de novo e olhe para a câmera.', 'var(--laranja)');
+  await pausa(1800); // tempo de ver o resultado antes de fechar a câmera
+  await desligarCamera();
+  lendo = false; $('btnRegistrar').hidden = !rodando;
+  if (rodando) { status('Chamada aberta: o próximo aluno toca em "Registrar presença".'); $('btnRegistrar').focus(); }
 }
+$('btnRegistrar').onclick = registrar;
 
 function baixar(nomeArq, conteudo, tipo) {
   const a = document.createElement('a');
@@ -283,16 +311,18 @@ $('btnCadastrar').onclick = capturar;
 
 function erroAluno(msg) { $('erroAluno').textContent = msg; $('aluno').setAttribute('aria-invalid', msg ? 'true' : 'false'); }
 $('aula').onchange = () => carregarAlunos().catch(e => status('Não consegui carregar os alunos: ' + e.message));
-$('aluno').onchange = () => { erroAluno(''); if ($('aluno').value && !rodando) ligarCamera('environment').catch(() => {}); };
+$('aluno').onchange = () => { erroAluno(''); if (lendo) return; if ($('aluno').value) ligarCamera('environment').catch(semCamera); else desligarCamera(); };
 $('btnChamada').onclick = () => {
+  if (!rodando && !matcher) return status('Cadastre o rosto de algum aluno desta aula primeiro.');
   rodando = !rodando;
-  if (rodando) ligarCamera('user').catch(() => {});
+  $('btnRegistrar').hidden = !rodando || lendo;
+  if (!rodando && !lendo) desligarCamera();
   $('btnChamada').textContent = rodando ? 'Parar chamada' : 'Iniciar chamada';
   $('btnChamada').classList.toggle('ativo', rodando);
   $('aula').disabled = rodando; // a aula fica fixa durante a chamada
   if ($('btnVazio')) $('btnVazio').hidden = rodando;
-  status(rodando ? (matcher ? 'Chamada ativa — passe na frente da câmera.' : 'Cadastre o rosto de algum aluno primeiro.') : 'Chamada parada.');
-  loopChamada();
+  status(rodando ? 'Chamada aberta: cada aluno toca em "Registrar presença" e olha para a câmera.' : 'Chamada parada.');
+  if (rodando) $('btnRegistrar').focus();
 };
 $('dia').onchange = () => carregarPresencas().catch(() => {});
 // setas mudam um dia; o campo de data continua para pular direto
@@ -318,11 +348,8 @@ $('btnCsvTudo').onclick = async () => baixar('presenca-completa.csv', csv(await 
       faceapi.nets.faceRecognitionNet.loadFromUri('model'),
     ]);
   } catch { return status('Erro ao carregar os modelos de reconhecimento.'); }
-  try {
-    await ligarCamera(new URLSearchParams(location.search).get('aluno') ? 'environment' : 'user');
-    // só mostra o botão de trocar quando o aparelho tem mais de uma câmera
-    $('trocarCam').hidden = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length < 2;
-  } catch { return status('Sem acesso à câmera. Permita a câmera no navegador (precisa de https).'); }
+  // câmera só abre quando usar: veio de "Cadastrar rosto" já abre a traseira
+  if (new URLSearchParams(location.search).get('aluno')) try { await ligarCamera('environment'); } catch { semCamera(); }
   montarMatcher();
   $('btnCadastrar').disabled = $('btnChamada').disabled = false;
   status('Pronto. Cadastre alunos ou inicie a chamada.');
