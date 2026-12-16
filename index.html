@@ -22,6 +22,8 @@
   .painel h2 { font-size: 16px; margin-bottom: 12px; }
   .cam { background: var(--texto); border-radius: 12px; overflow: hidden; aspect-ratio: 4/3; }
   video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .frontal video { transform: scaleX(-1); } /* câmera da frente em espelho, como um espelho de verdade */
+  #trocarCam { position: absolute; top: 10px; right: 10px; z-index: 4; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 0; background: rgba(12, 18, 48, .72); color: #fff; font-size: 14px; }
   #flash { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px; font-family: var(--titulo); font-size: 20px; font-weight: 600; text-align: center; color: #fff; background: var(--ok); display: none; z-index: 3; }
   .linha { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
   #status { font-size: 14px; color: var(--muted); margin: 0; min-height: 1.5em; flex: 1 1 200px; }
@@ -50,7 +52,7 @@
     <section class="painel" aria-label="Câmera">
       <div class="cam moldura" id="moldura">
         <span class="canto ce"></span><span class="canto cd"></span><span class="canto be"></span><span class="canto bd"></span>
-        <video id="video" autoplay muted playsinline></video><div id="flash" aria-live="polite"></div>
+        <video id="video" autoplay muted playsinline></video><button type="button" id="trocarCam" hidden>Trocar câmera</button><div id="flash" aria-live="polite"></div>
       </div>
       <div class="linha">
         <label for="aula" class="sr">Aula da chamada</label>
@@ -190,7 +192,25 @@ function montarSelect() {
   if (alunos.some(a => a.id === atual)) sel.value = atual;
 }
 
+// Câmera: traseira para cadastrar rosto, frontal para a chamada; o botão troca na hora.
+let lado = null, camPronta = Promise.resolve();
+function ligarCamera(novo) {
+  if (novo === lado) return camPronta;
+  lado = novo; $('moldura').classList.toggle('frontal', novo === 'user');
+  $('trocarCam').textContent = novo === 'user' ? 'Usar câmera traseira' : 'Usar câmera frontal';
+  camPronta = camPronta.catch(() => {}).then(async () => {
+    const v = $('video');
+    if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop()); // celular não abre duas câmeras juntas
+    v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: novo }, width: 640, height: 480 } });
+    // ler o vídeo antes do primeiro quadro trava o reconhecimento: espera a imagem chegar
+    if (v.readyState < 2) await new Promise(ok => v.addEventListener('loadeddata', ok, { once: true }));
+  });
+  return camPronta;
+}
+$('trocarCam').onclick = () => ligarCamera(lado === 'user' ? 'environment' : 'user').catch(() => status('Não consegui trocar a câmera.'));
+
 async function capturar() {
+  await camPronta.catch(() => {});
   const aluno = alunos.find(a => a.id === $('aluno').value);
   if (!aluno) { erroAluno('Escolha o aluno antes de capturar o rosto.'); return $('aluno').focus(); }
   const nome = aluno.nome;
@@ -221,6 +241,7 @@ async function capturar() {
 
 async function loopChamada() {
   if (!rodando) return;
+  await camPronta.catch(() => {});
   if (matcher) {
     try {
       const rs = await faceapi.detectAllFaces($('video'), opts).withFaceLandmarks().withFaceDescriptors();
@@ -255,9 +276,10 @@ const csv = lista => '\ufeffNome;Data;Hora;Aula\n' + lista.map(p => `"${p.nome.r
 $('btnCadastrar').onclick = capturar;
 
 function erroAluno(msg) { $('erroAluno').textContent = msg; $('aluno').setAttribute('aria-invalid', msg ? 'true' : 'false'); }
-$('aluno').onchange = () => erroAluno('');
+$('aluno').onchange = () => { erroAluno(''); if ($('aluno').value && !rodando) ligarCamera('environment').catch(() => {}); };
 $('btnChamada').onclick = () => {
   rodando = !rodando;
+  if (rodando) ligarCamera('user').catch(() => {});
   $('btnChamada').textContent = rodando ? 'Parar chamada' : 'Iniciar chamada';
   $('btnChamada').classList.toggle('ativo', rodando);
   $('aula').disabled = rodando; // a aula fica fixa durante a chamada
@@ -290,9 +312,9 @@ $('btnCsvTudo').onclick = async () => baixar('presenca-completa.csv', csv(await 
     ]);
   } catch { return status('Erro ao carregar os modelos de reconhecimento.'); }
   try {
-    $('video').srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: 640, height: 480 } });
-    // ler o vídeo antes do primeiro quadro trava o reconhecimento: espera a imagem chegar
-    if ($('video').readyState < 2) await new Promise(ok => $('video').addEventListener('loadeddata', ok, { once: true }));
+    await ligarCamera(new URLSearchParams(location.search).get('aluno') ? 'environment' : 'user');
+    // só mostra o botão de trocar quando o aparelho tem mais de uma câmera
+    $('trocarCam').hidden = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length < 2;
   } catch { return status('Sem acesso à câmera. Permita a câmera no navegador (precisa de https).'); }
   montarMatcher();
   $('btnCadastrar').disabled = $('btnChamada').disabled = false;
