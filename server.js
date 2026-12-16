@@ -138,7 +138,11 @@ function lerCorpo(req) {
     req.on('data', c => { tam += c.length; if (tam <= 1e6) partes.push(c); });
     req.on('end', () => {
       if (tam > 1e6) return falha(erro(413, 'Dados grandes demais.'));
-      try { ok(JSON.parse(Buffer.concat(partes).toString() || '{}')); } catch { falha(erro(400, 'Dados inválidos.')); }
+      let d;
+      try { d = JSON.parse(Buffer.concat(partes).toString() || '{}'); } catch { return falha(erro(400, 'Dados inválidos.')); }
+      // corpo "null", lista ou número quebrava a leitura dos campos e virava erro 500
+      if (!d || typeof d !== 'object' || Array.isArray(d)) return falha(erro(400, 'Dados inválidos.'));
+      ok(d);
     });
   });
 }
