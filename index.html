@@ -97,7 +97,7 @@ const LIMIAR = 0.5;           // distância máxima para considerar a mesma pess
 const hoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD
 const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
 
-let alunos = [];            // [{id, nome, cpf, celular, descritores: [[128 números]...] ou null}]
+let alunos = [];            // [{id, nome, cpf, celular, tem_rosto, descritores: só dos alunos da aula escolhida}]
 let presencasDia = [];      // presenças do dia mostrado
 const marcados = new Set(); // "AAAA-MM-DD:id": evita mandar a mesma presença várias vezes no dia
 let matcher = null, rodando = false;
@@ -124,9 +124,16 @@ function montarAulas(aulas) {
 }
 
 function montarMatcher() {
-  const comRosto = alunos.filter(a => a.descritores);
+  const comRosto = alunos.filter(a => a.descritores); // só vêm dados do rosto dos alunos da aula escolhida
   matcher = comRosto.length ? new faceapi.FaceMatcher(
     comRosto.map(a => new faceapi.LabeledFaceDescriptors(a.id, a.descritores.map(d => new Float32Array(d)))), LIMIAR) : null;
+}
+// baixa de novo ao trocar de aula: nomes de todos (para o cadastro de rosto), rosto só da turma da aula
+async function carregarAlunos() {
+  const aula = $('aula').value;
+  alunos = await api('alunos' + (aula ? '?aula=' + aula : ''));
+  if (window.faceapi) montarMatcher();
+  render();
 }
 
 async function carregarPresencas() {
@@ -147,7 +154,7 @@ async function carregarPresencas() {
 
 function render() {
   $('qtd').textContent = alunos.length;
-  const sem = alunos.filter(a => !a.descritores).length;
+  const sem = alunos.filter(a => !a.tem_rosto).length;
   $('semRosto').textContent = sem ? `${sem} sem rosto cadastrado` : '';
   montarSelect();
   $('listaPresenca').innerHTML = '';
@@ -183,7 +190,7 @@ function fotoDoVideo() {
 function montarSelect() {
   const sel = $('aluno'), atual = sel.value || new URLSearchParams(location.search).get('aluno') || '';
   sel.innerHTML = '<option value="">Escolha o aluno</option>';
-  for (const [rotulo, lista] of [['Sem rosto', alunos.filter(a => !a.descritores)], ['Com rosto (trocar)', alunos.filter(a => a.descritores)]]) {
+  for (const [rotulo, lista] of [['Sem rosto', alunos.filter(a => !a.tem_rosto)], ['Com rosto (trocar)', alunos.filter(a => a.tem_rosto)]]) {
     if (!lista.length) continue;
     const g = document.createElement('optgroup'); g.label = rotulo;
     lista.forEach(a => g.append(new Option(a.nome, a.id)));
@@ -231,7 +238,7 @@ async function capturar() {
   }
   try {
     await api(`alunos/${aluno.id}/rosto`, { method: 'PUT', body: JSON.stringify({ foto, descritores }) });
-    aluno.descritores = descritores;
+    aluno.descritores = descritores; aluno.tem_rosto = true;
     $('aluno').value = ''; history.replaceState(null, '', '/'); // não volta a escolher o mesmo aluno
     montarMatcher(); render();
     status(`Rosto de ${nome} cadastrado.`);
@@ -250,7 +257,6 @@ async function loopChamada() {
         if (m.label === 'unknown') continue;
         const a = alunos.find(x => x.id === m.label);
         const aula = $('aula').value, chave = `${hoje()}:${aula}:${a.id}`, au = aulasPorId[aula];
-        // mesma regra do relatório: aluno sem turma ou aula sem turma valem para a empresa toda
         if (au && a.empresa_id !== au.empresa_id) { flash(`${a.nome} não é desta empresa`, 'var(--laranja)'); continue; }
         if (au && au.turma_id && a.turma_id && a.turma_id !== au.turma_id) { flash(`${a.nome} não é desta turma`, 'var(--laranja)'); continue; }
         if (marcados.has(chave)) { flash(`${a.nome}: já registrado`, 'var(--info)'); continue; }
@@ -276,6 +282,7 @@ const csv = lista => '\ufeffNome;Data;Hora;Aula\n' + lista.map(p => `"${p.nome.r
 $('btnCadastrar').onclick = capturar;
 
 function erroAluno(msg) { $('erroAluno').textContent = msg; $('aluno').setAttribute('aria-invalid', msg ? 'true' : 'false'); }
+$('aula').onchange = () => carregarAlunos().catch(e => status('Não consegui carregar os alunos: ' + e.message));
 $('aluno').onchange = () => { erroAluno(''); if ($('aluno').value && !rodando) ligarCamera('environment').catch(() => {}); };
 $('btnChamada').onclick = () => {
   rodando = !rodando;
@@ -298,10 +305,10 @@ $('btnCsvTudo').onclick = async () => baixar('presenca-completa.csv', csv(await 
 (async () => {
   $('dia').value = hoje();
   try {
-    const [al, aulas, empresas, turmas] = await Promise.all([api('alunos'), api('aulas'), api('empresas'), api('turmas')]);
-    alunos = al;
+    const [aulas, empresas, turmas] = await Promise.all([api('aulas'), api('empresas'), api('turmas')]);
     aulasPorId = Object.fromEntries(aulas.map(a => [a.id, a]));
     montarAulas(aulas.map(a => ({ ...a, empresa: (empresas.find(e => e.id === a.empresa_id) || {}).nome || '', turma: (turmas.find(t => t.id === a.turma_id) || {}).nome })));
+    await carregarAlunos(); // depois das aulas: precisa saber a aula sugerida
     await carregarPresencas();
   } catch (e) { return status('Não consegui carregar os dados: ' + e.message + '. Recarregue a página.'); }
   try {

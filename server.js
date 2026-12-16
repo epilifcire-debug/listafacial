@@ -171,7 +171,13 @@ async function api(req, res, url) {
   if (Object.hasOwn(CADASTROS, recurso)) return cadastro(req, res, recurso, id);
 
   if (recurso === 'alunos' && m === 'GET' && !id) {
-    const r = await db.query('SELECT id, nome, cpf, celular, empresa_id, turma_id, descritores FROM presenca.alunos ORDER BY nome');
+    // ?aula=ID (chamada): dados do rosto só de quem é da aula (turma dela, ou sem turma na mesma empresa); os outros vêm sem rosto
+    const aula = new URL(req.url, 'http://x').searchParams.get('aula') || null;
+    if (aula && !UUID.test(aula)) return json(res, 400, { erro: 'Aula inválida' });
+    const r = await db.query(`SELECT al.id, al.nome, al.cpf, al.celular, al.empresa_id, al.turma_id, al.descritores IS NOT NULL tem_rosto,
+      CASE WHEN $1::uuid IS NULL OR EXISTS (SELECT 1 FROM presenca.aulas a WHERE a.id = $1 AND a.empresa_id = al.empresa_id
+        AND (a.turma_id IS NULL OR al.turma_id IS NULL OR a.turma_id = al.turma_id)) THEN al.descritores END descritores
+      FROM presenca.alunos al ORDER BY al.nome`, [aula]);
     return json(res, 200, r.rows);
   }
   if (recurso === 'alunos' && m === 'GET' && sub === 'foto') {
