@@ -134,7 +134,7 @@ function carregarFaceApi() {
     const sc = document.createElement('script'); sc.src = 'face-api.js'; sc.onload = ok;
     sc.onerror = () => falha(new Error('Não consegui carregar o reconhecimento. Verifique a internet.'));
     document.head.append(sc);
-  }).then(() => Promise.all([faceapi.nets.tinyFaceDetector, faceapi.nets.faceLandmark68Net, faceapi.nets.faceRecognitionNet].map(n => n.loadFromUri('model'))));
+  }).then(() => Promise.all([faceapi.nets.ssdMobilenetv1, faceapi.nets.faceLandmark68Net, faceapi.nets.faceRecognitionNet].map(n => n.loadFromUri('model'))));
   faceapiPronto.catch(() => { faceapiPronto = null; }); // deixa tentar de novo
   return faceapiPronto;
 }
@@ -145,7 +145,7 @@ async function lerFoto(arquivo, ignorar) {
   const esc = Math.min(1, 800 / Math.max(img.width, img.height)); // fotos de celular são grandes: reduz antes de ler
   const c = document.createElement('canvas'); c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
+  const opts = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 });
   const rs = await faceapi.detectAllFaces(c, opts).withFaceLandmarks().withFaceDescriptors();
   if (!rs.length) throw new Error('Não encontrei um rosto nesta foto. Use uma foto de frente e com boa luz.');
   if (rs.length > 1) throw new Error('A foto tem mais de um rosto. Use uma foto só do aluno.');

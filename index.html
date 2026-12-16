@@ -26,6 +26,7 @@
   #trocarCam { position: absolute; top: 10px; right: 10px; z-index: 4; min-height: 44px; padding: 0 12px; border-radius: 8px; border: 0; background: rgba(12, 18, 48, .72); color: #fff; font-size: 14px; }
   #btnRegistrar, #camOff { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); z-index: 2; }
   #btnRegistrar { min-height: 72px; padding: 0 28px; font-size: 22px; font-weight: 600; border-radius: 14px; white-space: nowrap; }
+  #guia { position: absolute; left: 50%; top: 46%; width: 40%; aspect-ratio: 3 / 4; transform: translate(-50%, -50%); border: 3px dashed rgb(255 255 255 / .75); border-radius: 50%; z-index: 1; pointer-events: none; }
   #camOff { color: #fff; opacity: .7; margin: 0; font-size: 15px; text-align: center; }
   #flash { position: absolute; left: 0; right: 0; bottom: 0; padding: 12px; font-family: var(--titulo); font-size: 20px; font-weight: 600; text-align: center; color: #fff; background: var(--ok); display: none; z-index: 3; }
   .linha { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; align-items: center; }
@@ -55,7 +56,7 @@
     <section class="painel" aria-label="Câmera">
       <div class="cam moldura" id="moldura">
         <span class="canto ce"></span><span class="canto cd"></span><span class="canto be"></span><span class="canto bd"></span>
-        <video id="video" autoplay muted playsinline></video><p id="camOff">Câmera desligada</p><button type="button" class="primario" id="btnRegistrar" hidden>Registrar presença</button><button type="button" id="trocarCam" hidden>Trocar câmera</button><div id="flash" aria-live="polite"></div>
+        <video id="video" autoplay muted playsinline></video><div id="guia" hidden></div><p id="camOff">Câmera desligada</p><button type="button" class="primario" id="btnRegistrar" hidden>Registrar presença</button><button type="button" id="trocarCam" hidden>Trocar câmera</button><div id="flash" aria-live="polite"></div>
       </div>
       <div class="linha">
         <label for="aula" class="sr">Aula da chamada</label>
@@ -95,15 +96,15 @@
 <footer class="assinatura"><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a><span class="versao">v__VERSAO__</span></footer>
 <script src="face-api.js"></script>
 <script src="comum.js?v=__VERSAO__"></script>
+<script src="rosto.js?v=__VERSAO__"></script>
 <script>
-const LIMIAR = 0.5;           // distância máxima para considerar a mesma pessoa (menor = mais rigoroso)
 const hoje = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }); // AAAA-MM-DD
-const opts = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.5 });
+const opts = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }); // detector mais preciso (de longe, de lado, pouca luz)
 
 let alunos = [];            // [{id, nome, cpf, celular, tem_rosto, descritores: só dos alunos da aula escolhida}]
 let presencasDia = [];      // presenças do dia mostrado
 const marcados = new Set(); // "AAAA-MM-DD:id": evita mandar a mesma presença várias vezes no dia
-let matcher = null, rodando = false;
+let comRosto = [], rodando = false; // comRosto: alunos da aula com dados do rosto
 let aulasPorId = {};       // id -> aula, para saber turma/empresa da aula escolhida
 
 const status = t => $('status').textContent = t;
@@ -126,16 +127,12 @@ function montarAulas(aulas) {
   if (perto) sel.value = perto[1].id;
 }
 
-function montarMatcher() {
-  const comRosto = alunos.filter(a => a.descritores); // só vêm dados do rosto dos alunos da aula escolhida
-  matcher = comRosto.length ? new faceapi.FaceMatcher(
-    comRosto.map(a => new faceapi.LabeledFaceDescriptors(a.id, a.descritores.map(d => new Float32Array(d)))), LIMIAR) : null;
-}
+function montarMatcher() { comRosto = alunos.filter(a => a.descritores); } // só vêm dados do rosto dos alunos da aula escolhida
 // baixa de novo ao trocar de aula: nomes de todos (para o cadastro de rosto), rosto só da turma da aula
 async function carregarAlunos() {
   const aula = $('aula').value;
   alunos = await api('alunos' + (aula ? '?aula=' + aula : ''));
-  if (window.faceapi) montarMatcher();
+  montarMatcher();
   render();
 }
 
@@ -202,6 +199,16 @@ function montarSelect() {
   if (alunos.some(a => a.id === atual)) sel.value = atual;
 }
 
+const pausa = ms => new Promise(ok => setTimeout(ok, ms));
+// brilho médio (0–255) do rosto no vídeo: pouca luz ou contraluz atrapalham a leitura
+const telaBrilho = Object.assign(document.createElement('canvas'), { width: 24, height: 24 });
+function brilho(b) {
+  const g = telaBrilho.getContext('2d', { willReadFrequently: true });
+  g.drawImage($('video'), b.x, b.y, b.width, b.height, 0, 0, 24, 24);
+  const d = g.getImageData(0, 0, 24, 24).data; let s = 0;
+  for (let i = 0; i < d.length; i += 4) s += 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+  return s / (d.length / 4);
+}
 // Câmera: traseira para cadastrar rosto, frontal para a chamada; o botão troca na hora.
 let lado = null, camPronta = Promise.resolve();
 function ligarCamera(novo) {
@@ -211,10 +218,10 @@ function ligarCamera(novo) {
   camPronta = camPronta.catch(() => {}).then(async () => {
     const v = $('video');
     if (v.srcObject) v.srcObject.getTracks().forEach(t => t.stop()); // celular não abre duas câmeras juntas
-    v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: novo }, width: 640, height: 480 } });
+    v.srcObject = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: novo }, width: { ideal: 1280 }, height: { ideal: 720 } } });
     // ler o vídeo antes do primeiro quadro trava o reconhecimento: espera a imagem chegar
     if (v.readyState < 2) await new Promise(ok => v.addEventListener('loadeddata', ok, { once: true }));
-    $('camOff').hidden = true;
+    $('camOff').hidden = true; $('guia').hidden = false;
     // só mostra o botão de trocar quando o aparelho tem mais de uma câmera
     $('trocarCam').hidden = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput').length < 2;
   });
@@ -225,7 +232,7 @@ function desligarCamera() {
   lado = null; $('trocarCam').hidden = true;
   camPronta = camPronta.catch(() => {}).then(() => {
     const v = $('video'); if (v.srcObject) { v.srcObject.getTracks().forEach(t => t.stop()); v.srcObject = null; }
-    $('camOff').hidden = false;
+    $('camOff').hidden = false; $('guia').hidden = true;
   });
   return camPronta;
 }
@@ -239,18 +246,25 @@ async function capturar() {
   if (!aluno) { erroAluno('Escolha o aluno antes de capturar o rosto.'); return $('aluno').focus(); }
   const nome = aluno.nome;
   $('btnCadastrar').disabled = true;
+  // 5 fotos em ângulos diferentes: reconhece melhor com o rosto um pouco virado, de longe ou de perto
+  const PASSOS = ['Olhe de frente', 'Vire um pouco para um lado', 'Vire um pouco para o outro lado', 'Levante um pouco o queixo', 'Olhe de frente de novo'];
   const descritores = []; let foto = null;
-  for (let tentativas = 0; descritores.length < 3 && tentativas < 15; tentativas++) {
-    status(`Capturando ${descritores.length + 1}/3…`);
-    const r = await faceapi.detectSingleFace($('video'), opts).withFaceLandmarks().withFaceDescriptor();
-    if (r) { descritores.push(Array.from(r.descriptor)); foto = foto || fotoDoVideo(); }
-    await new Promise(res => setTimeout(res, 400));
+  for (const [i, passo] of PASSOS.entries()) {
+    status(`Foto ${i + 1}/5: ${passo}…`); await pausa(900);
+    for (const fim = Date.now() + 4000; Date.now() < fim;) {
+      const r = await faceapi.detectSingleFace($('video'), opts).withFaceLandmarks().withFaceDescriptor();
+      const q = r && ROSTO.qualidade({ largura: r.detection.box.width, larguraVideo: $('video').videoWidth, brilho: brilho(r.detection.box), giro: 0 });
+      if (r && !q) { descritores.push(Array.from(r.descriptor)); if (!foto && i === 0) foto = fotoDoVideo(); break; }
+      if (q) status(`Foto ${i + 1}/5: ${q}`);
+      await pausa(200);
+    }
   }
   $('btnCadastrar').disabled = false;
-  if (descritores.length < 3) return status('Não achei o rosto. Chegue mais perto e com boa luz.');
-  const ja = matcher && matcher.findBestMatch(new Float32Array(descritores[0]));
-  if (ja && ja.label !== 'unknown' && ja.label !== aluno.id) {
-    const outro = alunos.find(a => a.id === ja.label);
+  if (descritores.length < 3) return status('Não achei o rosto direito. Chegue mais perto, com boa luz, e tente de novo.');
+  foto = foto || fotoDoVideo();
+  const ja = ROSTO.decidir(descritores[0], comRosto.filter(a => a.id !== aluno.id));
+  if (ja && ja.id) {
+    const outro = alunos.find(a => a.id === ja.id);
     if (!confirm(`Esse rosto parece com ${outro.nome}. Salvar mesmo assim como ${nome}?`)) return status('Cadastro cancelado.');
   }
   try {
@@ -265,32 +279,58 @@ async function capturar() {
 
 // Chamada no tripé: o aluno toca em "Registrar presença", a câmera abre, lê um aluno e fecha.
 let lendo = false;
-const pausa = ms => new Promise(ok => setTimeout(ok, ms));
 async function marcar(a) {
   const aula = $('aula').value, chave = `${hoje()}:${aula}:${a.id}`, au = aulasPorId[aula];
-  if (au && a.empresa_id !== au.empresa_id) return flash(`${a.nome} não é desta empresa`, 'var(--laranja)');
-  if (au && au.turma_id && a.turma_id && a.turma_id !== au.turma_id) return flash(`${a.nome} não é desta turma`, 'var(--laranja)');
-  if (marcados.has(chave)) return flash(`${a.nome}: já registrado`, 'var(--info)');
+  if (au && a.empresa_id !== au.empresa_id) return flash(`${a.nome} não é desta empresa`, 'var(--laranja)'), false;
+  if (au && au.turma_id && a.turma_id && a.turma_id !== au.turma_id) return flash(`${a.nome} não é desta turma`, 'var(--laranja)'), false;
+  if (marcados.has(chave)) return flash(`${a.nome}: já registrado`, 'var(--info)'), true;
   marcados.add(chave);
   try {
     await api('presencas', { method: 'POST', body: JSON.stringify({ aluno_id: a.id, aula_id: aula || null }) });
     flash(`✔ ${a.nome}`);
     $('dia').value = hoje(); await carregarPresencas();
-  } catch (e) { marcados.delete(chave); flash('Presença não salva. Tente de novo.', 'var(--erro)'); status('Presença não salva: ' + e.message); }
+    return true;
+  } catch (e) { marcados.delete(chave); flash('Presença não salva. Tente de novo.', 'var(--erro)'); status('Presença não salva: ' + e.message); return false; }
+}
+// leitura bem segura: guarda esse rosto (luz, barba, óculos de hoje) para reconhecer melhor das próximas vezes
+function aprender(a, desc) {
+  api(`alunos/${a.id}/descritor`, { method: 'POST', body: JSON.stringify({ descritor: desc }) }).then(() => {
+    if (a.descritores.length >= 10) a.descritores.splice(5, 1); // mesma regra do servidor
+    a.descritores.push(desc);
+  }).catch(() => {}); // aprender é extra: se falhar, a presença já foi marcada
 }
 async function registrar() {
   if (lendo || !rodando) return;
   lendo = true; $('btnRegistrar').hidden = true;
   try { await ligarCamera(ladoChamada); } catch { lendo = false; $('btnRegistrar').hidden = !rodando; return semCamera(); }
-  status('Olhe para a câmera…');
-  let achou = false;
-  for (const fim = Date.now() + 12000; rodando && !achou && Date.now() < fim;) {
+  status('Olhe para a câmera, dentro do oval…');
+  // só marca com o mesmo aluno em vários quadros seguidos, sem dúvida entre parecidos, e com prova de vida
+  let achou = false, seq = { id: null, n: 0, d: 1, desc: null }, vida = ROSTO.novaVida(), antes = null;
+  for (const fim = Date.now() + 15000; rodando && !achou && Date.now() < fim;) {
     try {
       const rs = await faceapi.detectAllFaces($('video'), opts).withFaceLandmarks().withFaceDescriptors();
-      const m = rs.map(r => matcher.findBestMatch(r.descriptor)).filter(m => m.label !== 'unknown').sort((x, y) => x.distance - y.distance)[0];
-      if (m) { achou = true; await marcar(alunos.find(x => x.id === m.label)); }
+      const r = rs.sort((x, y) => y.detection.box.width - x.detection.box.width)[0]; // o rosto mais perto
+      if (!r) { status('Olhe para a câmera, dentro do oval…'); await pausa(150); continue; }
+      const pts = r.landmarks.positions, g = ROSTO.giro(pts), bx = r.detection.box, c = { x: bx.x + bx.width / 2, y: bx.y + bx.height / 2 };
+      // rosto pulou de lugar (trocou de pessoa ou colocaram uma foto na frente): começa a prova de vida de novo
+      if (antes && Math.hypot(c.x - antes.x, c.y - antes.y) > bx.width * 0.25) { vida = ROSTO.novaVida(); seq.id = null; }
+      antes = c; ROSTO.vida(vida, ROSTO.abertura(pts), g);
+      const q = ROSTO.qualidade({ largura: r.detection.box.width, larguraVideo: $('video').videoWidth, brilho: brilho(r.detection.box), giro: g });
+      if (!q) {
+        const dec = ROSTO.decidir(Array.from(r.descriptor), comRosto);
+        if (!dec) { seq.id = null; status('Rosto não encontrado nesta aula. Olhe de frente, dentro do oval.'); }
+        else if (dec.duvida) { seq.id = null; status('Chegue um pouco mais perto e olhe de frente.'); }
+        else if (dec.id !== seq.id) { if (seq.id) vida = ROSTO.novaVida(); seq = { id: dec.id, n: 1, d: dec.d, desc: Array.from(r.descriptor) }; }
+        else { seq.n++; if (dec.d < seq.d) { seq.d = dec.d; seq.desc = Array.from(r.descriptor); } }
+      } else if (!(seq.n >= ROSTO.QUADROS && /de frente/.test(q))) status(q); // virar a cabeça faz parte da prova de vida
+      if (seq.id && seq.n >= ROSTO.QUADROS) {
+        if (vida.viva) {
+          achou = true; const a = alunos.find(x => x.id === seq.id);
+          if (await marcar(a) && seq.d < ROSTO.APRENDER) aprender(a, seq.desc);
+        } else status('Agora pisque os olhos ou vire um pouco o rosto.');
+      }
     } catch (e) { status(e.message); }
-    if (!achou) await pausa(300);
+    if (!achou) await pausa(100);
   }
   if (!achou && rodando) flash('Não reconheci. Toque de novo e olhe para a câmera.', 'var(--laranja)');
   await pausa(1800); // tempo de ver o resultado antes de fechar a câmera
@@ -313,7 +353,7 @@ function erroAluno(msg) { $('erroAluno').textContent = msg; $('aluno').setAttrib
 $('aula').onchange = () => carregarAlunos().catch(e => status('Não consegui carregar os alunos: ' + e.message));
 $('aluno').onchange = () => { erroAluno(''); if (lendo) return; if ($('aluno').value) ligarCamera('environment').catch(semCamera); else desligarCamera(); };
 $('btnChamada').onclick = () => {
-  if (!rodando && !matcher) return status('Cadastre o rosto de algum aluno desta aula primeiro.');
+  if (!rodando && !comRosto.length) return status('Cadastre o rosto de algum aluno desta aula primeiro.');
   rodando = !rodando;
   $('btnRegistrar').hidden = !rodando || lendo;
   if (!rodando && !lendo) desligarCamera();
@@ -343,11 +383,14 @@ $('btnCsvTudo').onclick = async () => baixar('presenca-completa.csv', csv(await 
   } catch (e) { return status('Não consegui carregar os dados: ' + e.message + '. Recarregue a página.'); }
   try {
     await Promise.all([
-      faceapi.nets.tinyFaceDetector.loadFromUri('model'),
+      faceapi.nets.ssdMobilenetv1.loadFromUri('model'),
       faceapi.nets.faceLandmark68Net.loadFromUri('model'),
       faceapi.nets.faceRecognitionNet.loadFromUri('model'),
     ]);
   } catch { return status('Erro ao carregar os modelos de reconhecimento.'); }
+  // aquece os modelos: a 1ª leitura compila tudo e demora; melhor agora do que com o 1º aluno na frente
+  status('Preparando o reconhecimento…');
+  try { const c = Object.assign(document.createElement('canvas'), { width: 160, height: 160 }); await faceapi.detectAllFaces(c, opts); await faceapi.detectFaceLandmarks(c); await faceapi.computeFaceDescriptor(c); } catch {}
   // câmera só abre quando usar: veio de "Cadastrar rosto" já abre a traseira
   if (new URLSearchParams(location.search).get('aluno')) try { await ligarCamera('environment'); } catch { semCamera(); }
   montarMatcher();

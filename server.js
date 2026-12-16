@@ -23,7 +23,7 @@ const TZ = "'America/Sao_Paulo'";
 const SEM_AULA = '00000000-0000-0000-0000-000000000000'; // presença registrada sem aula escolhida
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.bin': 'application/octet-stream', '.png': 'image/png', '.webmanifest': 'application/manifest+json', '.css': 'text/css; charset=utf-8' };
-const PERMITIDOS = /^\/(index\.html|alunos\.html|empresas\.html|aulas\.html|turmas\.html|relatorio\.html|comum\.js|tema\.js|login\.html|erro\.html|estilo\.css|onda\.js|pwa\.js|sw\.js|manifest\.webmanifest|face-api\.js|(model|img)\/[\w.-]+)$/;
+const PERMITIDOS = /^\/(index\.html|alunos\.html|empresas\.html|aulas\.html|turmas\.html|relatorio\.html|comum\.js|rosto\.js|tema\.js|login\.html|erro\.html|estilo\.css|onda\.js|pwa\.js|sw\.js|manifest\.webmanifest|face-api\.js|(model|img)\/[\w.-]+)$/;
 const PAGINAS_PROTEGIDAS = ['/index.html', '/alunos.html', '/empresas.html', '/aulas.html', '/turmas.html', '/relatorio.html']; // só os arquivos do app, nada de server.js/.git
 
 async function criarTabelas() {
@@ -201,6 +201,16 @@ async function api(req, res, url) {
     }
     await db.query('UPDATE presenca.presencas SET nome = $2 WHERE aluno_id = $1', [id, d.nome]);
     return json(res, 200, d);
+  }
+  if (recurso === 'alunos' && m === 'POST' && id && sub === 'descritor') {
+    // leitura bem segura na chamada: guarda o rosto novo. Mantém os 5 do cadastro e troca o aprendido mais antigo (máx. 10)
+    const { descritor } = await lerCorpo(req);
+    if (!descritoresValidos([descritor])) return json(res, 400, { erro: 'Rosto inválido' });
+    const r = await db.query(`UPDATE presenca.alunos SET descritores = CASE WHEN jsonb_array_length(descritores) < 10 THEN descritores
+        ELSE (SELECT jsonb_agg(e ORDER BY i) FROM jsonb_array_elements(descritores) WITH ORDINALITY t(e, i) WHERE i <> 6) END || jsonb_build_array($2::jsonb)
+      WHERE id = $1 AND descritores IS NOT NULL RETURNING jsonb_array_length(descritores) n`, [id, JSON.stringify(descritor)]);
+    if (!r.rowCount) return json(res, 404, { erro: 'Não encontrado' });
+    return json(res, 200, { n: r.rows[0].n });
   }
   if (recurso === 'alunos' && m === 'PUT' && id && sub === 'rosto') {
     const { foto, descritores } = await lerCorpo(req);
