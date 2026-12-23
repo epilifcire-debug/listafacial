@@ -127,48 +127,25 @@ function opcoesEmpresa(sel, atual, vazio) {
   sel.value = atual || '';
 }
 
-// Foto no cadastro: o reconhecimento (face-api) só é baixado quando o admin escolhe uma foto.
-let faceapiPronto = null, rostoNovo = null, rostos = null; // rostoNovo = { foto, descritores } da foto escolhida
-function carregarFaceApi() {
-  faceapiPronto = faceapiPronto || new Promise((ok, falha) => {
-    const sc = document.createElement('script'); sc.src = 'face-api.js'; sc.onload = ok;
-    sc.onerror = () => falha(new Error('Não consegui carregar o reconhecimento. Verifique a internet.'));
-    document.head.append(sc);
-  }).then(() => Promise.all([faceapi.nets.ssdMobilenetv1, faceapi.nets.faceLandmark68Net, faceapi.nets.faceRecognitionNet].map(n => n.loadFromUri('model'))));
-  faceapiPronto.catch(() => { faceapiPronto = null; }); // deixa tentar de novo
-  return faceapiPronto;
-}
-
+// Foto no cadastro: o celular só reduz a foto; o rosto é lido no servidor (celular fraco não trava).
+let rostoNovo = null; // rostoNovo = { foto, descritores } da foto escolhida
 async function lerFoto(arquivo, ignorar) {
-  await carregarFaceApi();
   const img = await createImageBitmap(arquivo).catch(() => { throw new Error('Não consegui abrir esta imagem. Use uma foto JPG ou PNG.'); });
-  const esc = Math.min(1, 800 / Math.max(img.width, img.height)); // fotos de celular são grandes: reduz antes de ler
+  const esc = Math.min(1, 800 / Math.max(img.width, img.height)); // fotos de celular são grandes: reduz antes de enviar
   const c = document.createElement('canvas'); c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-  img.close(); // foto de celular aberta ocupa dezenas de MB: solta já, senão o celular trava depois de alguns cadastros
-  const opts = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 });
-  const rs = await faceapi.detectAllFaces(c, opts).withFaceLandmarks().withFaceDescriptors();
-  if (!rs.length) throw new Error('Não encontrei um rosto nesta foto. Use uma foto de frente e com boa luz.');
-  if (rs.length > 1) throw new Error('A foto tem mais de um rosto. Use uma foto só do aluno.');
-  // segunda leitura com a foto espelhada: com uma foto só, ajuda o reconhecimento
-  const m = document.createElement('canvas'); m.width = c.width; m.height = c.height;
-  const g = m.getContext('2d'); g.translate(c.width, 0); g.scale(-1, 1); g.drawImage(c, 0, 0);
-  const r2 = await faceapi.detectSingleFace(m, opts).withFaceLandmarks().withFaceDescriptor();
-  const descritores = [rs[0], r2].filter(Boolean).map(r => Array.from(r.descriptor));
+  img.close(); // foto de celular aberta ocupa dezenas de MB: solta já
+  const { box: b, descritores, parecido } = await api('ler-rosto', { method: 'POST', body: JSON.stringify({ foto: c.toDataURL('image/jpeg', 0.85), ignorar }) });
   // recorte 4:3 em volta do rosto, como as fotos da câmera
-  const b = rs[0].detection.box;
   let cw = b.width * 2.2, ch = cw * 3 / 4;
   if (ch > c.height) { ch = c.height; cw = ch * 4 / 3; }
   if (cw > c.width) { cw = c.width; ch = cw * 3 / 4; }
   const x0 = Math.min(Math.max(b.x + b.width / 2 - cw / 2, 0), c.width - cw), y0 = Math.min(Math.max(b.y + b.height / 2 - ch / 2, 0), c.height - ch);
   const f = document.createElement('canvas'); f.width = 320; f.height = 240;
   f.getContext('2d').drawImage(c, x0, y0, cw, ch, 0, 0, 320, 240);
-  // dados do rosto de todos só agora (a lista da tela vem sem eles: com 500 alunos seriam vários MB)
-  rostos = rostos || api('alunos').catch(e => { rostos = null; throw e; });
-  const parecido = (await rostos).filter(a => a.descritores && a.id !== ignorar).map(a => ({ a, d: Math.min(...a.descritores.map(x => faceapi.euclideanDistance(x, descritores[0]))) })).sort((x, y) => x.d - y.d)[0];
   const foto = f.toDataURL('image/jpeg', 0.8);
-  c.width = c.height = m.width = m.height = f.width = f.height = 0; // libera a memória dos canvas no celular
-  return { foto, descritores, parecido: parecido && parecido.d < 0.5 ? parecido.a.nome : null };
+  c.width = c.height = f.width = f.height = 0; // libera a memória dos canvas no celular
+  return { foto, descritores, parecido };
 }
 
 function limparFoto() {
@@ -206,7 +183,7 @@ $('formNovo').onsubmit = async e => {
     if (!rostoNovo) return;
     try {
       await api(`alunos/${a.id}/rosto`, { method: 'PUT', body: JSON.stringify({ foto: rostoNovo.foto, descritores: rostoNovo.descritores }) });
-      a.tem_rosto = true; rostos = null;
+      a.tem_rosto = true;
       $('status').textContent = `${a.nome} cadastrado com foto. Já pode ser reconhecido na chamada.`;
     } catch (e) { $('status').textContent = `${a.nome} cadastrado, mas a foto não foi salva (${e.message}). Cadastre o rosto depois.`; }
   }, alvoErro(novo));
@@ -286,7 +263,7 @@ function render() {
         const ok = await salvarCampos(cs, async () => {
           const dados = { nome: cs[0].inp.value, cpf: cs[1].inp.value, celular: cs[2].inp.value, empresa_id: cs[3].inp.value, turma_id: cs[4].inp.value || null };
           Object.assign(a, await api('alunos/' + a.id, { method: 'PATCH', body: JSON.stringify(dados) }));
-          if (fotoNova) { await api(`alunos/${a.id}/rosto`, { method: 'PUT', body: JSON.stringify({ foto: fotoNova.foto, descritores: fotoNova.descritores }) }); a.tem_rosto = true; rostos = null; a.fotoV = Date.now(); }
+          if (fotoNova) { await api(`alunos/${a.id}/rosto`, { method: 'PUT', body: JSON.stringify({ foto: fotoNova.foto, descritores: fotoNova.descritores }) }); a.tem_rosto = true; a.fotoV = Date.now(); }
         }, alvoErro(cs));
         if (ok) { editando = null; alunos.sort((x, y) => x.nome.localeCompare(y.nome)); render(); $('status').textContent = 'Dados alterados.'; }
       };

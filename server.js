@@ -5,6 +5,8 @@ const path = require('path');
 const crypto = require('crypto');
 const { dadosAluno, dadosEmpresa, dadosAula, dadosTurma, UUID } = require('./validar');
 const { Pool } = require('pg');
+const { lerRosto } = require('./leitor');
+const { dist } = require('./rosto');
 
 const ROOT = __dirname;
 const VERSAO = require('./package.json').version; // aparece no rodapé das telas e no cache do service worker
@@ -179,6 +181,16 @@ async function api(req, res, url) {
   if (recurso === 'eu') return json(res, 200, { usuario: quem, papel: USUARIOS[quem].papel });
   if (id && !/^[0-9a-f-]{36}$/.test(id)) return json(res, 404, { erro: 'Não encontrado' });
   if (Object.hasOwn(CADASTROS, recurso)) return cadastro(req, res, recurso, id);
+  if (recurso === 'ler-rosto' && m === 'POST' && !id) {
+    // cadastro/troca de foto: lê o rosto aqui e avisa se parece com alguém já cadastrado
+    const { foto, ignorar = null } = await lerCorpo(req);
+    if (typeof foto !== 'string' || !foto.startsWith('data:image/jpeg;base64,')) return json(res, 400, { erro: 'Foto inválida' });
+    const r = await lerRosto(Buffer.from(foto.slice(23), 'base64'));
+    const outros = (await db.query('SELECT nome, descritores FROM presenca.alunos WHERE descritores IS NOT NULL AND id IS DISTINCT FROM $1::uuid',
+      [UUID.test(String(ignorar)) ? ignorar : null])).rows;
+    const p = outros.map(a => ({ nome: a.nome, d: Math.min(...a.descritores.map(x => dist(x, r.descritores[0]))) })).sort((x, y) => x.d - y.d)[0];
+    return json(res, 200, { ...r, parecido: p && p.d < 0.5 ? p.nome : null });
+  }
 
   if (recurso === 'alunos' && m === 'GET' && !id) {
     // ?aula=ID (chamada): dados do rosto só de quem é da aula (turma dela, ou sem turma na mesma empresa); os outros vêm sem rosto
