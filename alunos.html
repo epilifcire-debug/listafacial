@@ -145,6 +145,7 @@ async function lerFoto(arquivo, ignorar) {
   const esc = Math.min(1, 800 / Math.max(img.width, img.height)); // fotos de celular são grandes: reduz antes de ler
   const c = document.createElement('canvas'); c.width = Math.round(img.width * esc); c.height = Math.round(img.height * esc);
   c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+  img.close(); // foto de celular aberta ocupa dezenas de MB: solta já, senão o celular trava depois de alguns cadastros
   const opts = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 });
   const rs = await faceapi.detectAllFaces(c, opts).withFaceLandmarks().withFaceDescriptors();
   if (!rs.length) throw new Error('Não encontrei um rosto nesta foto. Use uma foto de frente e com boa luz.');
@@ -165,7 +166,9 @@ async function lerFoto(arquivo, ignorar) {
   // dados do rosto de todos só agora (a lista da tela vem sem eles: com 500 alunos seriam vários MB)
   rostos = rostos || api('alunos').catch(e => { rostos = null; throw e; });
   const parecido = (await rostos).filter(a => a.descritores && a.id !== ignorar).map(a => ({ a, d: Math.min(...a.descritores.map(x => faceapi.euclideanDistance(x, descritores[0]))) })).sort((x, y) => x.d - y.d)[0];
-  return { foto: f.toDataURL('image/jpeg', 0.8), descritores, parecido: parecido && parecido.d < 0.5 ? parecido.a.nome : null };
+  const foto = f.toDataURL('image/jpeg', 0.8);
+  c.width = c.height = m.width = m.height = f.width = f.height = 0; // libera a memória dos canvas no celular
+  return { foto, descritores, parecido: parecido && parecido.d < 0.5 ? parecido.a.nome : null };
 }
 
 function limparFoto() {
@@ -236,7 +239,8 @@ function render() {
     const card = document.createElement('div'); card.className = 'card';
     let topo;
     if (a.tem_rosto) {
-      topo = document.createElement('img'); topo.src = `/api/alunos/${a.id}/foto` + (a.fotoV ? '?v=' + a.fotoV : ''); // ?v= fura o cache de imagem após trocar a foto topo.alt = `Foto de ${a.nome}`; topo.loading = 'lazy';
+      topo = document.createElement('img'); topo.src = `/api/alunos/${a.id}/foto` + (a.fotoV ? '?v=' + a.fotoV : ''); // ?v= fura o cache de imagem após trocar a foto
+      topo.alt = `Foto de ${a.nome}`; topo.loading = 'lazy';
     } else {
       topo = document.createElement('div'); topo.className = 'sem-rosto';
       topo.innerHTML = '<span>Sem rosto cadastrado</span><a>Cadastrar rosto</a>';
